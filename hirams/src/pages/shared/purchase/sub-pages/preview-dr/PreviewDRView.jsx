@@ -597,6 +597,7 @@ export default function PreviewDRView({
                     data-item-name
                     style={{
                       fontWeight: 700,
+                      textTransform: "uppercase",
                       marginLeft: nameShift,
                       color: "var(--item-guide-color, inherit)",
                       transform: "translateX(var(--item-x-shift, 0px))",

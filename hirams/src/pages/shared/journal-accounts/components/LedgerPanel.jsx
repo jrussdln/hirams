@@ -1173,7 +1173,8 @@ function LedgerPanel({
                     <Typography sx={{ fontSize: "0.8rem", fontWeight: 700, lineHeight: 1.1, ...NUM_FONT, color: net < 0 ? colors.red.text : colors.green.text, textAlign: "right" }}>
                       {`${net < 0 ? "-" : ""}${fmtAmt(Math.abs(net))}`}
                     </Typography>
-                    {pendingClearanceTotal != null && (
+                    {pendingClearanceTotal != null &&
+                      pendingClearanceTotal !== 0 && (
                       <Typography
                         sx={{
                           fontSize: "0.45rem",

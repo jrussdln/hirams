@@ -933,6 +933,7 @@ export default function PreviewSIView({
                       data-item-name
                       style={{
                         fontWeight: 700,
+                        textTransform: "uppercase",
                         flex: `0 0 ${ITEM_NAME_MAX_WIDTH}px`,
                         marginRight: "auto",
                         paddingLeft: ITEM_NAME_LEFT_SPACE,

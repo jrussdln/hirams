@@ -158,12 +158,6 @@ class JournalAccountService
      */
     public function unlinkedRecords($type, $accountId)
     {
-        // records linked by OTHER accounts
-        $linkedIds = JournalAccount::where('cAccountType', $type)
-            ->whereNotNull('nRecordId')
-            ->when($accountId, fn($q) => $q->where('nJournalAccountId', '!=', $accountId))
-            ->pluck('nRecordId');
-
         // the record this account already uses (so it stays selectable even if inactive)
         $own = $accountId
             ? JournalAccount::where('nJournalAccountId', $accountId)
@@ -178,7 +172,6 @@ class JournalAccountService
                 $q->where('cStatus', $active);
                 if ($own) $q->orWhere('nClientId', $own);
             })
-                ->whereNotIn('nClientId', $linkedIds)
                 ->orderBy('strClientName')
                 ->get()
                 ->map(fn($c) => [
@@ -193,7 +186,6 @@ class JournalAccountService
                 $q->where('cStatus', $active);
                 if ($own) $q->orWhere('nSupplierId', $own);
             })
-                ->whereNotIn('nSupplierId', $linkedIds)
                 ->orderBy('strSupplierName')
                 ->get()
                 ->map(fn($s) => [
@@ -233,13 +225,25 @@ class JournalAccountService
             return 'The selected record does not exist.';
         }
 
-        $taken = JournalAccount::where('cAccountType', $type)
+        // Check if the record is already linked to an account.
+        // Allow linking if:
+        // 1. The record is not linked to any account, OR
+        // 2. The record is linked to the same account being edited (ignoreAccountId), OR
+        // 3. The record is linked to a different account but with a DIFFERENT parent
+        $currentParentId = $request->nParentAccountId ? (int) $request->nParentAccountId : null;
+
+        $linkedAccounts = JournalAccount::where('cAccountType', $type)
             ->where('nRecordId', $recordId)
             ->when($ignoreAccountId, fn($q) => $q->where('nJournalAccountId', '!=', $ignoreAccountId))
-            ->exists();
+            ->get();
 
-        if ($taken) {
-            return 'That record is already linked to another account.';
+        foreach ($linkedAccounts as $linkedAccount) {
+            $linkedParentId = $linkedAccount->nParentAccountId ? (int) $linkedAccount->nParentAccountId : null;
+            // If any existing link has the EXACT SAME parent, block it.
+            // If all existing links are under different parents, allow it!
+            if ($linkedParentId === $currentParentId) {
+                return 'That record is already linked to another account under the same parent.';
+            }
         }
 
         return null;
