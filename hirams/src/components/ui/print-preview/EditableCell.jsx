@@ -114,6 +114,7 @@ export function EditableCell({
   // lighter, e.g. the item name under a brand · model description. Left
   // empty it costs nothing.
   subline = "",
+  ...rest
 }) {
   const {
     editingEnabled,
@@ -131,6 +132,7 @@ export function EditableCell({
 
   return (
     <td
+      {...rest}
       colSpan={colSpan}
       rowSpan={rowSpan}
       style={{
@@ -203,6 +205,9 @@ EditableCell.Inline = function EditableCellInline({
   formatDisplay,
   // Set true for empty cells that must still show a usable input while editing.
   wide = false,
+  // Optional custom display for the non-editing state (e.g. digit boxes).
+  renderDisplay,
+  ...rest
 }) {
   const {
     editingEnabled,
@@ -235,21 +240,24 @@ EditableCell.Inline = function EditableCellInline({
         borderBottom: "1px dashed currentColor",
         background: "transparent",
         font: "inherit",
-        width: wide ? 60 : "60%",
+        // Size to the current text (with a small buffer for typing).
+        width: `max(24px, calc(${Math.max(String(draft ?? "").length, 1)}ch + 12px))`,
       }}
     />
   ) : (
     <span
+      {...rest}
       className="print-editable-cell"
       style={{
         position: "relative",
         minWidth: wide ? 60 : undefined,
         cursor: editingEnabled ? "pointer" : "default",
         paddingRight: 14,
+        ...rest.style,
       }}
       onClick={() => editingEnabled && setEditing(true)}
     >
-      {displayText}
+      {renderDisplay ? renderDisplay(displayText) : displayText}
     </span>
   );
 };

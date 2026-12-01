@@ -107,8 +107,8 @@ export const PREVIEW_RULER_GUIDES_VERTICAL = {
   "2-SI": [
     22.23, 36.41, 47.54, 80.47, 117.63, 143.5, 170.55, 194.54, 153.14, 173, 203,
   ],
-  "1-DR": [28.20, 33.54, 44.55],
-  "1-SI": [28.20, 33.54, 44.55, 168.38, 202.24, 172.02, 178.26],
+  "1-DR": [28.2, 33.54, 44.55],
+  "1-SI": [28.2, 33.54, 44.55, 168.38, 202.24, 172.02, 178.26],
 };
 
 /**
@@ -152,6 +152,21 @@ export const TOP_SUB_RULERS_GUIDE = {
   "2-SI": [45.7, 54.6, 62.8, 71.7],
   "1-DR": [28.2, 33.5, 39.4],
   "1-SI": [28.2, 33.5, 39.4],
+};
+/**
+ * CHEQUE-specific guides (cheques have no company id, so they are keyed by
+ * document type only). Horizontal values are mm from the TOP of the page and
+ * map to [0] date row, [1] payee / amount row, [2] amount-in-words row.
+ * Vertical values are mm from the LEFT:
+ * [0] amount (189.95)  [1] date month (155.07)
+ * [2] date day (167.90) [3] date year (185.68)
+ * [4] supplier / payee name + amount-in-words left edge (26.33)
+ */
+export const CHEQUE_SUB_RULERS_GUIDE = {
+  CHEQUE: [132.1, 140.85, 148.59],
+};
+export const CHEQUE_SUB_RULERS_GUIDE_VERTICAL = {
+  CHEQUE: [189.95, 155.07, 167.90, 185.68,26.33],
 };
 
 /**
@@ -202,6 +217,22 @@ export const getBottomRulerGuides = (documentType, companyId) => {
   return PREVIEW_RULER_GUIDES_BOT[key] ?? [];
 };
 
+/** @returns {number[]} cheque horizontal row guides in mm */
+export const getChequeSubRulerGuides = (documentType) =>
+  String(documentType ?? "")
+    .trim()
+    .toUpperCase() === "CHEQUE"
+    ? (CHEQUE_SUB_RULERS_GUIDE.CHEQUE ?? [])
+    : [];
+
+/** @returns {number[]} cheque vertical column guides in mm */
+export const getChequeVerticalRulerGuides = (documentType) =>
+  String(documentType ?? "")
+    .trim()
+    .toUpperCase() === "CHEQUE"
+    ? (CHEQUE_SUB_RULERS_GUIDE_VERTICAL.CHEQUE ?? [])
+    : [];
+
 /** @returns {number[]} guide positions in mm (empty when none are configured) */
 export const getRulerGuides = (documentType, companyId) => {
   if (companyId === null || companyId === undefined || companyId === "")
@@ -226,6 +257,8 @@ export const getPrintLayoutProps = (documentType, companyId) => {
   const subRulerGuides = getTopSubRulerGuides(documentType, companyId);
   const verticalRulerGuides = getVerticalRulerGuides(documentType, companyId);
   const botRulerGuides = getBottomRulerGuides(documentType, companyId);
+  const chequeSubRulerGuides = getChequeSubRulerGuides(documentType);
+  const chequeVerticalRulerGuides = getChequeVerticalRulerGuides(documentType);
 
   return {
     defaultPaperSize: layout.paperSize,
@@ -236,6 +269,8 @@ export const getPrintLayoutProps = (documentType, companyId) => {
     subRulerGuides,
     verticalRulerGuides,
     botRulerGuides,
+    chequeSubRulerGuides,
+    chequeVerticalRulerGuides,
     contentWindowMm: getContentWindow(rulerGuides),
   };
 };

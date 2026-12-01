@@ -78,23 +78,35 @@ function DateDigitBoxes({ date }) {
     .padEnd(8, " ")
     .slice(0, 8);
   const groups = [
-    digitsOnly.slice(0, 2), // MM
-    digitsOnly.slice(2, 4), // DD
-    digitsOnly.slice(4, 8), // YYYY
+    { key: "month", value: digitsOnly.slice(0, 2) }, // MM → vertical guide [1]
+    { key: "day", value: digitsOnly.slice(2, 4) }, // DD → vertical guide [2]
+    { key: "year", value: digitsOnly.slice(4, 8) }, // YYYY → guide [3]
   ];
 
   return (
-    <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-      {groups.map((group, gi) => (
+    <div
+      data-cheque-row="0"
+      style={{
+        display: "flex",
+        justifyContent: "flex-end",
+        gap: 10,
+        transform: "translateY(var(--cheque-row-0-y-shift, 0px))",
+      }}
+    >
+      {groups.map((group, gi) => {
+        const guideIndex = group.key === "month" ? 1 : group.key === "day" ? 2 : 3;
+        return (
         <div
-          key={gi}
+          key={group.key}
+          data-cheque-col={guideIndex}
           style={{
             display: "flex",
             gap: 3,
             marginRight: gi === 1 ? 9 : 0,
+            transform: `translateX(var(--cheque-col-${guideIndex}-x-shift, 0px))`,
           }}
         >
-          {group.split("").map((ch, i) => (
+          {group.value.split("").map((ch, i) => (
             <div
               key={i}
               style={{
@@ -113,7 +125,8 @@ function DateDigitBoxes({ date }) {
             </div>
           ))}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -192,7 +205,13 @@ export default function PreviewChequeView({
                           paddingBottom: 10,
                         }}
                       >
-                        <DateDigitBoxes date={date} />
+                        <EditableCell.Inline
+                          id="chequeDate"
+                          initialValue={date}
+                          renderDisplay={(value) => (
+                            <DateDigitBoxes date={value} />
+                          )}
+                        />
                       </td>
                     </tr>
                   );
@@ -204,10 +223,14 @@ export default function PreviewChequeView({
                       <EditableCell
                         id="payeeName"
                         colSpan={5}
+                        data-cheque-row={1}
+                        data-cheque-col={4}
                         style={{
                           ...plainCellSx,
                           fontWeight: 700,
                           fontSize: "0.9rem",
+                          transform:
+                            "translate(var(--cheque-col-4-x-shift, 0px), var(--cheque-row-1-y-shift, 0px))",
                         }}
                         align="left"
                         initialValue={payeeName}
@@ -216,8 +239,11 @@ export default function PreviewChequeView({
                       <EditableCell
                         id="amountOverride"
                         colSpan={3}
+                        data-cheque-col={0}
                         style={{
                           ...plainCellSx,
+                          transform:
+                            "translateY(var(--cheque-row-1-y-shift, 0px)) translateX(var(--cheque-col-0-x-shift, 0px))",
                           textAlign: "right",
                           fontWeight: 500,
                           fontSize: "0.8rem",
@@ -244,7 +270,22 @@ export default function PreviewChequeView({
                           paddingLeft: 2,
                         }}
                       >
-                        {amountInWords}
+                          <span
+                            data-cheque-row={2}
+                            data-cheque-col={4}
+                            style={{
+                              display: "inline-block",
+                              transform:
+                                "translate(var(--cheque-col-4-x-shift, 0px), var(--cheque-row-2-y-shift, 0px))",
+                            }}
+                          >
+                            <EditableCell.Inline
+                              id="chequeAmountInWords"
+                              initialValue={amountInWords}
+                              style={{ paddingRight: 0 }}
+                              wide
+                            />
+                          </span>
                       </td>
                     </tr>
                   );

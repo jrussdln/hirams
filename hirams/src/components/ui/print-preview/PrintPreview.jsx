@@ -87,6 +87,9 @@ export default function PrintPreview({
   verticalRulerGuides = [],
   // Bottom/footer guides (mm from page top), one per grand-total line.
   botRulerGuides = [],
+  // Cheque-only green guides: 3 horizontal rows + 2 vertical columns.
+  chequeSubRulerGuides = [],
+  chequeVerticalRulerGuides = [],
   // Optional company-specific band for the paged part of the document. When
   // set, `pagedChildren` is paginated between these mm positions while
   // `children` stays in normal flow above the band. Omitted → old behaviour.
@@ -199,6 +202,26 @@ export default function PrintPreview({
     );
   }, [botRulerGuides]);
 
+  const [chequeHPositions, setChequeHPositions] = useState(
+    chequeSubRulerGuides,
+  );
+  React.useEffect(() => {
+    setChequeHPositions((prev) =>
+      sameGuides(prev, chequeSubRulerGuides) ? prev : chequeSubRulerGuides,
+    );
+  }, [chequeSubRulerGuides]);
+
+  const [chequeVPositions, setChequeVPositions] = useState(
+    chequeVerticalRulerGuides,
+  );
+  React.useEffect(() => {
+    setChequeVPositions((prev) =>
+      sameGuides(prev, chequeVerticalRulerGuides)
+        ? prev
+        : chequeVerticalRulerGuides,
+    );
+  }, [chequeVerticalRulerGuides]);
+
   // Rulers draw all horizontal sets; updates are split back into their own states.
   const allGuidePositions = [
     ...guidePositions,
@@ -268,6 +291,19 @@ export default function PrintPreview({
   });
   const [footerYShifts, setFooterYShifts] = useState([0, 0, 0, 0]);
   const footerYVars = {};
+  const [chequeYShifts, setChequeYShifts] = useState([0, 0, 0]);
+  const [chequeXShifts, setChequeXShifts] = useState([0, 0]);
+  const chequeYRef = useRef(chequeYShifts);
+  const chequeXRef = useRef(chequeXShifts);
+  chequeYRef.current = chequeYShifts;
+  chequeXRef.current = chequeXShifts;
+  const chequeGuideVars = {};
+  chequeYShifts.forEach((v, i) => {
+    chequeGuideVars[`--cheque-row-${i}-y-shift`] = `${v}px`;
+  });
+  chequeXShifts.forEach((v, i) => {
+    chequeGuideVars[`--cheque-col-${i}-x-shift`] = `${v}px`;
+  });
   [0, 1, 2, 3].forEach((i) => {
     footerYVars[`--footer-line-${i}-y-shift`] =
       `${footerYShifts[i] ?? 0}px`;
@@ -373,6 +409,8 @@ export default function PrintPreview({
     subGuidePositions,
     verticalGuidePositions,
     botGuidePositions,
+    chequeHPositions,
+    chequeVPositions,
   });
   snapshotRef.current = {
     editableValues,
@@ -381,6 +419,8 @@ export default function PrintPreview({
     subGuidePositions,
     verticalGuidePositions,
     botGuidePositions,
+    chequeHPositions,
+    chequeVPositions,
   };
 
   const pushHistory = useCallback(() => {
@@ -395,12 +435,16 @@ export default function PrintPreview({
     setSubGuidePositions(s.subGuidePositions ?? subRulerGuides);
     setVerticalGuidePositions(s.verticalGuidePositions ?? verticalRulerGuides);
     setBotGuidePositions(s.botGuidePositions ?? botRulerGuides);
+    setChequeHPositions(s.chequeHPositions ?? chequeSubRulerGuides);
+    setChequeVPositions(s.chequeVPositions ?? chequeVerticalRulerGuides);
   }, [
     rulerGuides,
     topRulerGuides,
     subRulerGuides,
     verticalRulerGuides,
     botRulerGuides,
+    chequeSubRulerGuides,
+    chequeVerticalRulerGuides,
   ]);
 
   const setEditableValue = useCallback(
@@ -440,6 +484,8 @@ export default function PrintPreview({
     setSubGuidePositions(subRulerGuides);
     setVerticalGuidePositions(verticalRulerGuides);
     setBotGuidePositions(botRulerGuides);
+    setChequeHPositions(chequeSubRulerGuides);
+    setChequeVPositions(chequeVerticalRulerGuides);
     setPast([]);
     setFuture([]);
   }, [
@@ -448,6 +494,8 @@ export default function PrintPreview({
     subRulerGuides,
     verticalRulerGuides,
     botRulerGuides,
+    chequeSubRulerGuides,
+    chequeVerticalRulerGuides,
   ]);
 
   const PAGE_W = isLandscape ? size.hPx : size.wPx;
@@ -661,6 +709,70 @@ export default function PrintPreview({
     itemAlign,
     footerYShifts,
     botGuidePositions,
+  ]);
+
+  // Cheque has no pagination band, so its row/column snapping runs on its own.
+  React.useLayoutEffect(() => {
+    const page = previewPageRef.current;
+    if (!page || viewMode !== "print" || !chequeHPositions.length) return;
+
+    const pageRect = page.getBoundingClientRect();
+    const yRef = chequeYRef.current;
+    const nextY = [...yRef];
+    let changed = false;
+    for (let i = 0; i < chequeHPositions.length; i++) {
+      const el = page.querySelector(`[data-cheque-row="${i}"]`);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      const centerPx = (rect.top + rect.height / 2 - pageRect.top) / scale;
+      const baseCenterPx = centerPx - (yRef[i] ?? 0);
+      const shift = chequeHPositions[i] * MM_TO_PX - baseCenterPx;
+      if (Math.abs(shift - (yRef[i] ?? 0)) > 0.5) {
+        nextY[i] = shift;
+        changed = true;
+      }
+    }
+    if (changed) {
+      chequeYRef.current = nextY;
+      setChequeYShifts(nextY);
+    }
+
+    // Vertical: [0] amount → right edge; [1] month, [2] day, [3] year → centre;
+    // [4] supplier name + amount-in-words → left edge.
+    const xRef = chequeXRef.current;
+    const nextX = [...xRef];
+    let changedX = false;
+    for (let i = 0; i < chequeVPositions.length; i++) {
+      const el = page.querySelector(`[data-cheque-col="${i}"]`);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      const measuredPx =
+        i === 0
+          ? // Snap the TEXT edge, not the padded cell edge, so the guide
+            // hugs the last digit with no gap.
+            (rect.right -
+              (parseFloat(window.getComputedStyle(el).paddingRight) || 0) -
+              pageRect.left) /
+            scale
+          : i === 4
+            ? (rect.left - pageRect.left) / scale
+            : (rect.left + rect.width / 2 - pageRect.left) / scale;
+      const basePx = measuredPx - (xRef[i] ?? 0);
+      const shift = chequeVPositions[i] * MM_TO_PX - basePx;
+      if (Math.abs(shift - (xRef[i] ?? 0)) > 0.5) {
+        nextX[i] = shift;
+        changedX = true;
+      }
+    }
+    if (changedX) {
+      chequeXRef.current = nextX;
+      setChequeXShifts(nextX);
+    }
+  }, [
+    viewMode,
+    scale,
+    chequeHPositions,
+    chequeVPositions,
   ]);
 
   // In band mode the break points are measured item boundaries; elsewhere the
@@ -1462,6 +1574,7 @@ export default function PrintPreview({
                     position: "relative",
                     ...guideTextColorVars,
                     ...footerYVars,
+                    ...chequeGuideVars,
                     animation:
                       slideDir === 1
                         ? "pageSlideNext 0.2s ease"
@@ -1483,6 +1596,10 @@ export default function PrintPreview({
                       verticalGuidesMm={verticalGuidePositions}
                       onVerticalGuidesChange={setVerticalGuidePositions}
                       onGuidesChange={handleGuidesChange}
+                      extraHorizontalGuidesMm={chequeHPositions}
+                      onExtraHorizontalChange={setChequeHPositions}
+                      extraVerticalGuidesMm={chequeVPositions}
+                      onExtraVerticalChange={setChequeVPositions}
                       onDragStart={pushHistory}
                       onGuideHover={setHoveredGuideIndex}
                       hideGuideLines={hideGuideLines}
