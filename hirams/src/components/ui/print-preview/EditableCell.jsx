@@ -190,17 +190,6 @@ export function EditableCell({
               {subline}
             </span>
           )}
-          {editingEnabled && (
-            <EditAffordance
-              IconComponent={IconComponent}
-              hasValue={hasValue}
-              position={{
-                top: "50%",
-                left: "50%",
-                transform: "translate(-50%, -50%)",
-              }}
-            />
-          )}
         </span>
       )}
     </td>
@@ -212,6 +201,8 @@ EditableCell.Inline = function EditableCellInline({
   placeholder = "",
   initialValue = "",
   formatDisplay,
+  // Set true for empty cells that must still show a usable input while editing.
+  wide = false,
 }) {
   const {
     editingEnabled,
@@ -244,7 +235,7 @@ EditableCell.Inline = function EditableCellInline({
         borderBottom: "1px dashed currentColor",
         background: "transparent",
         font: "inherit",
-        width: "60%",
+        width: wide ? 60 : "60%",
       }}
     />
   ) : (
@@ -252,19 +243,13 @@ EditableCell.Inline = function EditableCellInline({
       className="print-editable-cell"
       style={{
         position: "relative",
+        minWidth: wide ? 60 : undefined,
         cursor: editingEnabled ? "pointer" : "default",
         paddingRight: 14,
       }}
       onClick={() => editingEnabled && setEditing(true)}
     >
       {displayText}
-      {editingEnabled && (
-        <EditAffordance
-          IconComponent={IconComponent}
-          hasValue={hasValue}
-          position={{ right: 0, top: "50%", transform: "translateY(-50%)" }}
-        />
-      )}
     </span>
   );
 };
@@ -349,13 +334,6 @@ EditableCell.RichText = function EditableCellRichText({
             />
           ) : (
             <span style={{ opacity: 0.5 }}>{placeholder || "\u00A0"}</span>
-          )}
-          {editingEnabled && (
-            <EditAffordance
-              IconComponent={hasValue ? EditOutlined : AddCircleOutline}
-              hasValue={hasValue}
-              position={{ top: 0, right: 0 }}
-            />
           )}
         </div>
       )}

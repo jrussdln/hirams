@@ -34,7 +34,6 @@ export default function usePreviewDR() {
       assignedAOName,
       assignedAONo,
       transactionCode,
-      receiptNumber,
     } = state;
 
     const client = transaction?.client || {};
@@ -53,7 +52,9 @@ export default function usePreviewDR() {
       client.strClientName ||
       ""
     ).trim();
-    const code = receiptNumber || transactionCode || "";
+    // Use the transaction code (same as the SI preview), not the DR receipt
+    // number, for both the printed header code and the saved PDF filename.
+    const code = transactionCode || "";
     const pdfFileName =
       `${code}(${supplierNick})-DeliveryReceipt(${companyNick})`
         .replace(/[\\/:*?"<>|]/g, "")

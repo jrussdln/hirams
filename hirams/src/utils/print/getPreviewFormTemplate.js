@@ -2,11 +2,11 @@
  * Blank company form templates used as preview-only alignment guides.
  *
  * Company-specific files live in src/assets/images and are named
- * `<companyId>-<docType>.<ext>`, e.g. `1-CSI.png` (Sales Invoice, company 1)
- * or `2-DR.png` (Delivery Receipt, company 2). Company-independent templates
- * (e.g. `CHEQUE.png`) are named just `<docType>.<ext>` and are used as a
+ * `<companyId>-<docType>.<ext>`, e.g. `1-CSI.webp` (Sales Invoice, company 1)
+ * or `2-DR.webp` (Delivery Receipt, company 2). Company-independent templates
+ * (e.g. `CHEQUE.webp`) are named just `<docType>.<ext>` and are used as a
  * fallback. The extension is intentionally not hard-coded, so swapping the
- * image format (jpg → png, etc.) needs no code change. Vite fingerprints the
+ * image format (png → webp, etc.) needs no code change. Vite fingerprints the
  * imported URLs at build time, so the map is built with an eager glob rather
  * than string-concatenated at runtime.
  */
@@ -45,6 +45,6 @@ export default function getPreviewFormTemplate(companyId, docType) {
     if (templatesByKey.has(key)) return templatesByKey.get(key);
   }
 
-  // Shared, company-independent template — e.g. CHEQUE.png.
+  // Shared, company-independent template — e.g. CHEQUE.webp.
   return templatesByKey.get(typeKey) ?? null;
 }

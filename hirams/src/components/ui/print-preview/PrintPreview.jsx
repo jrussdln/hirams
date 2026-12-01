@@ -55,6 +55,10 @@ export const MARGINS = {
 
 const MM_TO_PX = 96 / 25.4;
 
+// How far below the client-info text its guide line sits. Bigger = the text
+// sits higher above the line; smaller = the line sits closer to the text.
+const HEADER_GUIDE_GAP_PX = 75;
+
 export default function PrintPreview({
   children,
   header = null,
@@ -74,6 +78,15 @@ export default function PrintPreview({
   // Preview-only horizontal ruler guides (mm from page top), supplied by the
   // page via getPrintLayoutProps for company-specific forms.
   rulerGuides = [],
+  // Separate top (client-info) guide, in mm from the page top. Kept apart from
+  // the band guides so the band never depends on it.
+  topRulerGuides = [],
+  // Green per-row guides for the client-info lines (mm from page top).
+  subRulerGuides = [],
+  // Vertical guides (mm from page left).
+  verticalRulerGuides = [],
+  // Bottom/footer guides (mm from page top), one per grand-total line.
+  botRulerGuides = [],
   // Optional company-specific band for the paged part of the document. When
   // set, `pagedChildren` is paginated between these mm positions while
   // `children` stays in normal flow above the band. Omitted → old behaviour.
@@ -86,6 +99,13 @@ export default function PrintPreview({
   // (e.g. the per-page subtotal summary). Both slots may be render functions
   // receiving { pageIndex, totalPages, subtotals, subtotal }.
   bandTopFooter = null,
+  // When true, `children` sits directly above the top client-info guide and
+  // follows it as it is dragged.
+  headerFollowsContentGuide = false,
+  // Optional AO row layer, anchored to the second top guide independently.
+  aoRow = null,
+  // One layer per green sub-guide (client-info lines), in guide order.
+  subHeaderRows = [],
 }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
@@ -99,6 +119,7 @@ export default function PrintPreview({
   );
   const printRef = useRef(null);
   const pdfPageRefs = useRef([]);
+  const previewPageRef = useRef(null);
 
   // Fit the preview to the space left in the window so the inner area scrolls
   const rootRef = useRef(null);
@@ -129,13 +150,147 @@ export default function PrintPreview({
   const [colorMode, setColorMode] = useState("color");
   // "Check Actual" overlay is off until the user asks for it in the menu.
   const [checkActual, setCheckActual] = useState(false);
+  const [showRuler, setShowRuler] = useState(false);
+  const [hideGuideLines, setHideGuideLines] = useState(false);
+  const [hoveredGuideIndex, setHoveredGuideIndex] = useState(null);
 
   // Guides start at the configured mm values but can be dragged in the
-  // preview; the band follows the live positions.
+  // preview; the band follows the live positions. Parent re-renders produce a
+  // new array with the same values, so only reset on an actual value change —
+  // otherwise dragged guides would snap back when switching pages.
+  const sameGuides = (a, b) =>
+    a.length === b.length && a.every((v, i) => v === b[i]);
+
   const [guidePositions, setGuidePositions] = useState(rulerGuides);
   React.useEffect(() => {
-    setGuidePositions(rulerGuides);
+    setGuidePositions((prev) =>
+      sameGuides(prev, rulerGuides) ? prev : rulerGuides,
+    );
   }, [rulerGuides]);
+
+  // The top client-info guide is independent of the pagination band.
+  const [topGuidePositions, setTopGuidePositions] = useState(topRulerGuides);
+  React.useEffect(() => {
+    setTopGuidePositions((prev) =>
+      sameGuides(prev, topRulerGuides) ? prev : topRulerGuides,
+    );
+  }, [topRulerGuides]);
+
+  const [subGuidePositions, setSubGuidePositions] = useState(subRulerGuides);
+  React.useEffect(() => {
+    setSubGuidePositions((prev) =>
+      sameGuides(prev, subRulerGuides) ? prev : subRulerGuides,
+    );
+  }, [subRulerGuides]);
+
+  const [verticalGuidePositions, setVerticalGuidePositions] = useState(
+    verticalRulerGuides,
+  );
+  React.useEffect(() => {
+    setVerticalGuidePositions((prev) =>
+      sameGuides(prev, verticalRulerGuides) ? prev : verticalRulerGuides,
+    );
+  }, [verticalRulerGuides]);
+
+  const [botGuidePositions, setBotGuidePositions] = useState(botRulerGuides);
+  React.useEffect(() => {
+    setBotGuidePositions((prev) =>
+      sameGuides(prev, botRulerGuides) ? prev : botRulerGuides,
+    );
+  }, [botRulerGuides]);
+
+  // Rulers draw all horizontal sets; updates are split back into their own states.
+  const allGuidePositions = [
+    ...guidePositions,
+    ...topGuidePositions,
+    ...subGuidePositions,
+    ...botGuidePositions,
+  ];
+  const greenFromIndex = guidePositions.length + topGuidePositions.length;
+  const botFromIndex = greenFromIndex + subGuidePositions.length;
+
+  // Hovering a guide highlights the content it controls in the guide's colour.
+  const hoveredIsGreen =
+    hoveredGuideIndex !== null &&
+    hoveredGuideIndex >= greenFromIndex &&
+    hoveredGuideIndex < allGuidePositions.length;
+  const hoverColor =
+    hoveredGuideIndex === null
+      ? null
+      : hoveredIsGreen
+        ? "#16a34a"
+        : "#2563eb";
+  const verticalHoverIndex = (i) => allGuidePositions.length + i;
+  const topClientIndex = guidePositions.length; // first top guide (client block)
+  const topAoIndex = guidePositions.length + 1; // second top guide (AO row)
+  const shortGuideSet = verticalGuidePositions.length <= 7;
+  const highlightFor = (...indexes) =>
+    indexes.some((i) => i === hoveredGuideIndex) ? hoverColor : undefined;
+  const guideTextColorVars = {
+    "--qty-guide-color": highlightFor(verticalHoverIndex(0)),
+    "--client-guide-color": highlightFor(verticalHoverIndex(1)),
+    "--item-guide-color": highlightFor(
+      verticalHoverIndex(shortGuideSet ? 2 : 1),
+    ),
+    "--unit-guide-color": highlightFor(
+      verticalHoverIndex(shortGuideSet ? 3 : 9),
+    ),
+    "--total-guide-color": highlightFor(
+      verticalHoverIndex(shortGuideSet ? 4 : 10),
+    ),
+    "--dash-guide-color":
+      highlightFor(verticalHoverIndex(shortGuideSet ? 5 : 8)) ??
+      highlightFor(topClientIndex),
+    "--date-guide-color":
+      highlightFor(verticalHoverIndex(shortGuideSet ? 6 : 8)) ??
+      highlightFor(topClientIndex),
+    "--ao-first-guide-color":
+      highlightFor(verticalHoverIndex(0)) ?? highlightFor(topAoIndex),
+    "--ao-second-guide-color":
+      highlightFor(verticalHoverIndex(2)) ?? highlightFor(topAoIndex),
+    "--ao-name-guide-color":
+      highlightFor(verticalHoverIndex(3)) ?? highlightFor(topAoIndex),
+    "--ao-number-guide-color":
+      highlightFor(verticalHoverIndex(4)) ?? highlightFor(topAoIndex),
+    "--ao-code-guide-color":
+      highlightFor(verticalHoverIndex(5)) ?? highlightFor(topAoIndex),
+    "--ao-trailing-guide-color":
+      highlightFor(verticalHoverIndex(6)) ?? highlightFor(topAoIndex),
+    "--ao-last-guide-color":
+      highlightFor(verticalHoverIndex(7)) ?? highlightFor(topAoIndex),
+  };
+  // Each client-info line has its own green sub-guide.
+  subGuidePositions.forEach((_, i) => {
+    guideTextColorVars[`--client-line-${i}-color`] =
+      highlightFor(greenFromIndex + i) ??
+      highlightFor(verticalHoverIndex(1)) ??
+      highlightFor(topClientIndex);
+  });
+  const [footerYShifts, setFooterYShifts] = useState([0, 0, 0, 0]);
+  const footerYVars = {};
+  [0, 1, 2, 3].forEach((i) => {
+    footerYVars[`--footer-line-${i}-y-shift`] =
+      `${footerYShifts[i] ?? 0}px`;
+  });
+
+  const handleGuidesChange = (next) => {
+    const nextTop = next.slice(guidePositions.length, greenFromIndex);
+    const nextSub = next.slice(greenFromIndex, botFromIndex);
+    const nextBot = next.slice(botFromIndex);
+
+    // Dragging a top guide moves the whole client-info group: every green
+    // sub-guide shifts by the same amount so all its lines follow together.
+    const changedTop = nextTop.findIndex(
+      (mm, i) => mm !== topGuidePositions[i],
+    );
+    const topDelta =
+      changedTop >= 0 ? nextTop[changedTop] - topGuidePositions[changedTop] : 0;
+
+    setGuidePositions(next.slice(0, guidePositions.length));
+    setTopGuidePositions(nextTop);
+    setSubGuidePositions(nextSub.map((mm) => mm + topDelta));
+    setBotGuidePositions(nextBot);
+  };
 
   // Centralized "System Generated" stamp — captured once so the timestamp
   // stays stable across re-renders, page changes, printing, and PDF export.
@@ -167,6 +322,15 @@ export default function PrintPreview({
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const contentRef = useRef(null);
+  // Pixel shift that puts the price values' right edges on their guides.
+  const [priceAlign, setPriceAlign] = useState({ unit: 0, total: 0 });
+  const [subtotalAlign, setSubtotalAlign] = useState(0);
+  const [subtotalAmountAlign, setSubtotalAmountAlign] = useState(0);
+  const [grandTotalAlign, setGrandTotalAlign] = useState(0);
+  const [dateAlign, setDateAlign] = useState(0);
+  const [qtyAlign, setQtyAlign] = useState(0);
+  const [dashAlign, setDashAlign] = useState(0);
+  const [itemAlign, setItemAlign] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [contentTotalHeight, setContentTotalHeight] = useState(0);
   // Band mode: cumulative content offsets where each page ends, snapped to
@@ -201,45 +365,90 @@ export default function PrintPreview({
   const [past, setPast] = useState([]);
   const [future, setFuture] = useState([]);
 
-  const setEditableValue = useCallback((id, val) => {
-    setEditableValues((prev) => {
-      setPast((p) => [...p, prev]);
-      setFuture([]);
-      return { ...prev, [id]: val };
-    });
+  // Undo/redo covers both editable cell values and all guide positions.
+  const snapshotRef = useRef({
+    editableValues,
+    guidePositions,
+    topGuidePositions,
+    subGuidePositions,
+    verticalGuidePositions,
+    botGuidePositions,
+  });
+  snapshotRef.current = {
+    editableValues,
+    guidePositions,
+    topGuidePositions,
+    subGuidePositions,
+    verticalGuidePositions,
+    botGuidePositions,
+  };
+
+  const pushHistory = useCallback(() => {
+    setPast((p) => [...p, snapshotRef.current]);
+    setFuture([]);
   }, []);
+
+  const applySnapshot = useCallback((s) => {
+    setEditableValues(s.editableValues ?? {});
+    setGuidePositions(s.guidePositions ?? rulerGuides);
+    setTopGuidePositions(s.topGuidePositions ?? topRulerGuides);
+    setSubGuidePositions(s.subGuidePositions ?? subRulerGuides);
+    setVerticalGuidePositions(s.verticalGuidePositions ?? verticalRulerGuides);
+    setBotGuidePositions(s.botGuidePositions ?? botRulerGuides);
+  }, [
+    rulerGuides,
+    topRulerGuides,
+    subRulerGuides,
+    verticalRulerGuides,
+    botRulerGuides,
+  ]);
+
+  const setEditableValue = useCallback(
+    (id, val) => {
+      pushHistory();
+      setEditableValues((prev) => ({ ...prev, [id]: val }));
+    },
+    [pushHistory],
+  );
 
   const handleUndo = useCallback(() => {
     setPast((p) => {
       if (p.length === 0) return p;
       const prevSnapshot = p[p.length - 1];
-      setEditableValues((current) => {
-        setFuture((f) => [current, ...f]);
-        return prevSnapshot;
-      });
+      setFuture((f) => [snapshotRef.current, ...f]);
+      applySnapshot(prevSnapshot);
       return p.slice(0, -1);
     });
-  }, []);
+  }, [applySnapshot]);
 
   const handleRedo = useCallback(() => {
     setFuture((f) => {
       if (f.length === 0) return f;
       const nextSnapshot = f[0];
-      setEditableValues((current) => {
-        setPast((p) => [...p, current]);
-        return nextSnapshot;
-      });
+      setPast((p) => [...p, snapshotRef.current]);
+      applySnapshot(nextSnapshot);
       return f.slice(1);
     });
-  }, []);
+  }, [applySnapshot]);
   const historyControlsDisabled = viewMode !== "print" && !editingEnabled;
   const [dismissedBanner, setDismissedBanner] = useState(null);
 
   const handleResetPage = useCallback(() => {
     setEditableValues({});
+    setGuidePositions(rulerGuides);
+    setTopGuidePositions(topRulerGuides);
+    setSubGuidePositions(subRulerGuides);
+    setVerticalGuidePositions(verticalRulerGuides);
+    setBotGuidePositions(botRulerGuides);
     setPast([]);
     setFuture([]);
-  }, []);
+  }, [
+    rulerGuides,
+    topRulerGuides,
+    subRulerGuides,
+    verticalRulerGuides,
+    botRulerGuides,
+  ]);
 
   const PAGE_W = isLandscape ? size.hPx : size.wPx;
   const PAGE_H = isLandscape ? size.wPx : size.hPx;
@@ -254,8 +463,32 @@ export default function PrintPreview({
     bandMode && guidePositions.length >= 2 ? guidePositions : rulerGuides;
   const activeWindow =
     activeGuides.length >= 2
-      ? { top: activeGuides[0], bottom: activeGuides[activeGuides.length - 1] }
+      ? { top: activeGuides[0], bottom: activeGuides[1] }
       : contentWindowMm;
+  // The separate top guide anchors the non-paged client-info block.
+  const headerGuideMm = topGuidePositions.length ? topGuidePositions[0] : null;
+  const aoGuideMm =
+    topGuidePositions.length >= 2 ? topGuidePositions[1] : null;
+  // The quantity/UOM columns follow the 20mm guide; item name, specs and
+  // client text follow the 36.41mm guide.
+  const guideShiftPx = (index) =>
+    verticalGuidePositions.length > index && verticalRulerGuides.length > index
+      ? (verticalGuidePositions[index] - verticalRulerGuides[index]) * MM_TO_PX
+      : 0;
+  // The first AO dash still follows the 20mm guide by delta.
+  const qtyGuideDeltaPx = guideShiftPx(0);
+  const clientXShiftPx = guideShiftPx(1); // 33.54mm
+
+
+  // Each AO field follows its own vertical guide.
+  const aoFieldShiftVars = {
+    "--ao-second-x-shift": `${guideShiftPx(2)}px`, // 47.54mm
+    "--ao-name-x-shift": `${guideShiftPx(3)}px`, // 80.47mm
+    "--ao-number-x-shift": `${guideShiftPx(4)}px`, // 117.63mm
+    "--ao-code-x-shift": `${guideShiftPx(5)}px`, // 143.5mm
+    "--ao-trailing-x-shift": `${guideShiftPx(6)}px`, // 170.55mm
+    "--ao-last-x-shift": `${guideShiftPx(7)}px`, // 194.54mm
+  };
   const bandTopPx = bandMode && activeWindow ? activeWindow.top * MM_TO_PX : 0;
   const bandBottomPx =
     bandMode && activeWindow ? activeWindow.bottom * MM_TO_PX : PAGE_H;
@@ -266,6 +499,169 @@ export default function PrintPreview({
   const bandLeftPx = marginValues.left * MM_TO_PX;
   const bandRightPx = marginValues.right * MM_TO_PX;
   const bandWidthPx = Math.max(1, PAGE_W - bandLeftPx - bandRightPx);
+
+  // Snap the unit-price / total amounts so their right edges sit on the
+  // configured vertical guides (the line hugs the last digit of the number).
+  React.useLayoutEffect(() => {
+    const page = previewPageRef.current;
+    const content = contentRef.current;
+    if (!page || !content || !bandMode || viewMode !== "print") return;
+
+    // Non-HiRams keeps its long guide list; HiRams has a short one where the
+    // price guides are at indexes 3 and 4 (168.38mm / 202.24mm).
+    const shortGuides = verticalGuidePositions.length < 9;
+    const unitPriceGuideMm =
+      verticalGuidePositions[shortGuides ? 3 : 9];
+    const totalPriceGuideMm =
+      verticalGuidePositions[shortGuides ? 4 : 10];
+
+    const measure = (selector, guideMm, key) => {
+      if (guideMm === undefined) return priceAlign[key];
+      const el = content.querySelector(selector);
+      if (!el) return priceAlign[key];
+      const pageRect = page.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const rightPx = (rect.right - pageRect.left) / scale;
+      const baseRightPx = rightPx - priceAlign[key];
+      return guideMm * MM_TO_PX - baseRightPx;
+    };
+
+    const next = {
+      unit: measure("[data-unit-price]", unitPriceGuideMm, "unit"),
+      total: measure("[data-total-price]", totalPriceGuideMm, "total"),
+    };
+    if (
+      Math.abs(next.unit - priceAlign.unit) > 0.5 ||
+      Math.abs(next.total - priceAlign.total) > 0.5
+    ) {
+      setPriceAlign(next);
+    }
+
+    // Elements that hug a guide: subtotal label → unit-price guide, subtotal
+    // amount and grand totals → total-price guide.
+    const alignToGuide = (selector, guideMm, current, setter) => {
+      if (guideMm === undefined) return;
+      const el = page.querySelector(selector);
+      if (!el) return;
+      const pageRect = page.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const rightPx = (rect.right - pageRect.left) / scale;
+      const baseRightPx = rightPx - current;
+      const nextValue = guideMm * MM_TO_PX - baseRightPx;
+      if (Math.abs(nextValue - current) > 0.5) setter(nextValue);
+    };
+
+    alignToGuide(
+      "[data-subtotal-label]",
+      unitPriceGuideMm,
+      subtotalAlign,
+      setSubtotalAlign,
+    );
+    alignToGuide(
+      "[data-subtotal-amount]",
+      totalPriceGuideMm,
+      subtotalAmountAlign,
+      setSubtotalAmountAlign,
+    );
+    alignToGuide(
+      "[data-grand-total]",
+      totalPriceGuideMm,
+      grandTotalAlign,
+      setGrandTotalAlign,
+    );
+
+    // The date column starts just to the right of its own guide line.
+    const dateGuideMm =
+      verticalGuidePositions[shortGuides ? 6 : 8]; // 178.26mm (Hirams) / 153.14mm
+    const dateCol = page.querySelector("[data-date-col]");
+    if (dateGuideMm !== undefined && dateCol) {
+      const pageRect = page.getBoundingClientRect();
+      const rect = dateCol.getBoundingClientRect();
+      const leftPx = (rect.left - pageRect.left) / scale;
+      const baseLeftPx = leftPx - dateAlign;
+      const nextDate = dateGuideMm * MM_TO_PX - baseLeftPx;
+      if (Math.abs(nextDate - dateAlign) > 0.5) setDateAlign(nextDate);
+    }
+
+    // The two dashes under the date follow their own guide (172.02mm).
+    const dashGuideMm = shortGuides
+      ? verticalGuidePositions[5]
+      : dateGuideMm;
+    const dashCol = page.querySelector("[data-dash-col]");
+    if (dashGuideMm !== undefined && dashCol) {
+      const pageRect = page.getBoundingClientRect();
+      const rect = dashCol.getBoundingClientRect();
+      const leftPx = (rect.left - pageRect.left) / scale;
+      const baseLeftPx = leftPx - dashAlign;
+      const nextDash = dashGuideMm * MM_TO_PX - baseLeftPx;
+      if (Math.abs(nextDash - dashAlign) > 0.5) setDashAlign(nextDash);
+    }
+
+    // Item name / specs start just to the right of their guide line.
+    const itemGuideMm =
+      verticalGuidePositions[shortGuideSet ? 2 : 1];
+    const itemName = page.querySelector("[data-item-name]");
+    if (itemGuideMm !== undefined && itemName) {
+      const pageRect = page.getBoundingClientRect();
+      const rect = itemName.getBoundingClientRect();
+      // Align the visible text (past the cell's left padding), not the box edge.
+      const padLeft =
+        parseFloat(window.getComputedStyle(itemName).paddingLeft) || 0;
+      const leftPx = (rect.left - pageRect.left) / scale + padLeft;
+      const baseLeftPx = leftPx - itemAlign;
+      const nextItem = itemGuideMm * MM_TO_PX - baseLeftPx;
+      if (Math.abs(nextItem - itemAlign) > 0.5) setItemAlign(nextItem);
+    }
+
+    // Grand-total lines snap to the bottom guides.
+    if (botGuidePositions.length) {
+      const pageRect = page.getBoundingClientRect();
+      const nextShifts = [...footerYShifts];
+      let changed = false;
+      for (let i = 0; i < botGuidePositions.length; i++) {
+        const el = page.querySelector(`[data-footer-amount="${i}"]`);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        const centerPx =
+          (rect.top + rect.height / 2 - pageRect.top) / scale;
+        const baseCenterPx = centerPx - (footerYShifts[i] ?? 0);
+        const nextY = botGuidePositions[i] * MM_TO_PX - baseCenterPx;
+        if (Math.abs(nextY - (footerYShifts[i] ?? 0)) > 0.5) {
+          nextShifts[i] = nextY;
+          changed = true;
+        }
+      }
+      if (changed) setFooterYShifts(nextShifts);
+    }
+
+    // The guide runs through the centre of the qty + UOM group.
+    const qtyGuideMm = verticalGuidePositions[0];
+    const qtyGroup = page.querySelector("[data-qty-group]");
+    if (qtyGuideMm !== undefined && qtyGroup) {
+      const pageRect = page.getBoundingClientRect();
+      const rect = qtyGroup.getBoundingClientRect();
+      const centerPx =
+        (rect.left + rect.width / 2 - pageRect.left) / scale;
+      const baseCenterPx = centerPx - qtyAlign;
+      const nextQty = qtyGuideMm * MM_TO_PX - baseCenterPx;
+      if (Math.abs(nextQty - qtyAlign) > 0.5) setQtyAlign(nextQty);
+    }
+  }, [
+    bandMode,
+    viewMode,
+    scale,
+    verticalGuidePositions,
+    priceAlign,
+    subtotalAlign,
+    subtotalAmountAlign,
+    grandTotalAlign,
+    dateAlign,
+    qtyAlign,
+    dashAlign,
+    itemAlign,
+    footerYShifts,
+    botGuidePositions,
+  ]);
 
   // In band mode the break points are measured item boundaries; elsewhere the
   // legacy fixed-height slicing is used.
@@ -1035,6 +1431,8 @@ export default function PrintPreview({
                   }}
                 >
                   {header}
+                  {subHeaderRows}
+                  {aoRow}
                   {children}
                   {pagedChildren}
                   {bandFooter && renderSlot(bandFooter, null)}
@@ -1047,6 +1445,7 @@ export default function PrintPreview({
             {viewMode === "print" && (
               <ThemeProvider theme={lightTheme}>
                 <Box
+                  ref={previewPageRef}
                   sx={{
                     width: PAGE_W,
                     minHeight: PAGE_H,
@@ -1061,6 +1460,8 @@ export default function PrintPreview({
                     flexShrink: 0,
                     boxSizing: "border-box",
                     position: "relative",
+                    ...guideTextColorVars,
+                    ...footerYVars,
                     animation:
                       slideDir === 1
                         ? "pageSlideNext 0.2s ease"
@@ -1069,15 +1470,25 @@ export default function PrintPreview({
                           : "none",
                   }}
                 >
-                  <PrintPreviewRulers
-                    widthPx={PAGE_W}
-                    heightPx={PAGE_H}
-                    widthMm={PRINT_W_MM}
-                    heightMm={PRINT_H_MM}
-                    guidesMm={guidePositions}
-                    onGuidesChange={setGuidePositions}
-                    scale={scale}
-                  />
+                  {showRuler && (
+                    <PrintPreviewRulers
+                      widthPx={PAGE_W}
+                      heightPx={PAGE_H}
+                      widthMm={PRINT_W_MM}
+                      heightMm={PRINT_H_MM}
+                      guidesMm={allGuidePositions}
+                      greenFromIndex={greenFromIndex}
+                      botFromIndex={botFromIndex}
+                      showBotGuides={currentPage === totalPages}
+                      verticalGuidesMm={verticalGuidePositions}
+                      onVerticalGuidesChange={setVerticalGuidePositions}
+                      onGuidesChange={handleGuidesChange}
+                      onDragStart={pushHistory}
+                      onGuideHover={setHoveredGuideIndex}
+                      hideGuideLines={hideGuideLines}
+                      scale={scale}
+                    />
+                  )}
                   {previewOverlay && checkActual && (
                     <Box
                       sx={{
@@ -1110,8 +1521,67 @@ export default function PrintPreview({
 
                     {bandMode ? (
                       <>
-                        {/* Non-paged header portion — repeated on every page */}
-                        <Box>{children}</Box>
+                        {/* Non-paged header portion — repeated on every page.
+                            HiRams anchors it just above the first guide so it
+                            follows the guide when the user drags it. */}
+                        {headerFollowsContentGuide && headerGuideMm !== null ? (
+                          <Box
+                            sx={{
+                              position: "absolute",
+                              top: headerGuideMm * MM_TO_PX,
+                              left: bandLeftPx,
+                              width: bandWidthPx,
+                              transform: `translateY(calc(-100% + ${HEADER_GUIDE_GAP_PX}px))`,
+                              zIndex: 1,
+                            }}
+                          >
+                            {children}
+                          </Box>
+                        ) : (
+                          <Box>{children}</Box>
+                        )}
+
+                        {/* AO row, anchored to the second top guide */}
+                        {aoRow && aoGuideMm !== null && (
+                          <Box
+                            sx={{
+                              position: "absolute",
+                              top: aoGuideMm * MM_TO_PX,
+                              left: bandLeftPx,
+                              width: bandWidthPx,
+                              transform: "translateY(-50%)",
+                              "--qty-x-shift": `${qtyAlign}px`,
+                              "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                              ...aoFieldShiftVars,
+                              zIndex: 1,
+                            }}
+                          >
+                            {aoRow}
+                          </Box>
+                        )}
+
+                        {/* Client-info lines, each on its green sub-guide */}
+                        {subHeaderRows.map(
+                          (row, i) =>
+                            row && subGuidePositions[i] !== undefined ? (
+                              <Box
+                                key={i}
+                                sx={{
+                                  position: "absolute",
+                                  top: subGuidePositions[i] * MM_TO_PX,
+                                  left: bandLeftPx,
+                                  width: bandWidthPx,
+                                  transform: "translateY(-50%)",
+                                  "--client-x-shift": `${clientXShiftPx}px`,
+                                  "--date-x-shift": `${dateAlign}px`,
+                                  "--dash-x-shift": `${dashAlign}px`,
+                                  zIndex: 1,
+                                }}
+                              >
+                                {row}
+                              </Box>
+                            ) : null,
+                        )}
 
                         {/* Paged rows, confined to the guide window */}
                         <Box
@@ -1123,6 +1593,11 @@ export default function PrintPreview({
                             height: sliceHeightForPage(currentPage - 1),
                             overflow: "hidden",
                             zIndex: 1,
+                            "--qty-x-shift": `${qtyAlign}px`,
+                            "--item-x-shift": `${itemAlign}px`,
+                            "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                            "--unit-price-x-shift": `${priceAlign.unit}px`,
+                            "--total-price-x-shift": `${priceAlign.total}px`,
                           }}
                         >
                           <Box
@@ -1144,6 +1619,9 @@ export default function PrintPreview({
                               left: bandLeftPx,
                               width: bandWidthPx,
                               transform: "translateY(-100%)",
+                              "--subtotal-x-shift": `${subtotalAlign}px`,
+                              "--subtotal-amount-x-shift": `${subtotalAmountAlign}px`,
+                              "--grand-total-x-shift": `${grandTotalAlign}px`,
                               zIndex: 1,
                             }}
                           >
@@ -1159,6 +1637,9 @@ export default function PrintPreview({
                               top: bandBottomPx + 5,
                               left: bandLeftPx,
                               width: bandWidthPx,
+                              "--subtotal-x-shift": `${subtotalAlign}px`,
+                              "--subtotal-amount-x-shift": `${subtotalAmountAlign}px`,
+                              "--grand-total-x-shift": `${grandTotalAlign}px`,
                               zIndex: 1,
                             }}
                           >
@@ -1172,6 +1653,11 @@ export default function PrintPreview({
                           height: sliceHeightForPage(currentPage - 1),
                           overflow: "hidden",
                           position: "relative",
+                          "--qty-x-shift": `${qtyAlign}px`,
+                          "--item-x-shift": `${itemAlign}px`,
+                            "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                          "--unit-price-x-shift": `${priceAlign.unit}px`,
+                          "--total-price-x-shift": `${priceAlign.total}px`,
                         }}
                       >
                         <Box
@@ -1187,7 +1673,10 @@ export default function PrintPreview({
 
                     <Box
                       ref={footerRef}
-                      sx={{ mb: footer ? `${marginValues.footer}mm` : 0 }}
+                      sx={{
+                        mb: footer ? `${marginValues.footer}mm` : 0,
+                        "--grand-total-x-shift": `${grandTotalAlign}px`,
+                      }}
                     >
                       {footer}
                     </Box>
@@ -1243,13 +1732,57 @@ export default function PrintPreview({
                     <div
                       style={{
                         position: "absolute",
-                        top: `${marginValues.top}mm`,
+                        top: `${
+                          headerFollowsContentGuide && headerGuideMm !== null
+                            ? headerGuideMm
+                            : marginValues.top
+                        }mm`,
                         left: `${marginValues.left}mm`,
                         right: `${marginValues.right}mm`,
+                        transform:
+                          headerFollowsContentGuide && headerGuideMm !== null
+                            ? `translateY(calc(-100% + ${HEADER_GUIDE_GAP_PX}px))`
+                            : undefined,
                       }}
                     >
                       {children}
                     </div>
+                    {aoRow && aoGuideMm !== null && (
+                      <div
+                        style={{
+                          position: "absolute",
+                          top: `${aoGuideMm}mm`,
+                          left: `${marginValues.left}mm`,
+                          right: `${marginValues.right}mm`,
+                          transform: "translateY(-50%)",
+                          "--qty-x-shift": `${qtyAlign}px`,
+                          "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                          ...aoFieldShiftVars,
+                        }}
+                      >
+                        {aoRow}
+                      </div>
+                    )}
+                    {subHeaderRows.map(
+                      (row, idx) =>
+                        row && subGuidePositions[idx] !== undefined ? (
+                          <div
+                            key={idx}
+                            style={{
+                              position: "absolute",
+                              top: `${subGuidePositions[idx]}mm`,
+                              left: `${marginValues.left}mm`,
+                              right: `${marginValues.right}mm`,
+                              transform: "translateY(-50%)",
+                              "--client-x-shift": `${clientXShiftPx}px`,
+                              "--date-x-shift": `${dateAlign}px`,
+                                  "--dash-x-shift": `${dashAlign}px`,
+                            }}
+                          >
+                            {row}
+                          </div>
+                        ) : null,
+                    )}
                     {/* Paged rows inside the guide window */}
                     <div
                       style={{
@@ -1259,6 +1792,11 @@ export default function PrintPreview({
                         right: `${marginValues.right}mm`,
                         height: sliceHeightForPage(i),
                         overflow: "hidden",
+                        "--qty-x-shift": `${qtyAlign}px`,
+                        "--item-x-shift": `${itemAlign}px`,
+                            "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                        "--unit-price-x-shift": `${priceAlign.unit}px`,
+                        "--total-price-x-shift": `${priceAlign.total}px`,
                       }}
                     >
                       <div
@@ -1277,6 +1815,9 @@ export default function PrintPreview({
                           left: `${marginValues.left}mm`,
                           right: `${marginValues.right}mm`,
                           transform: "translateY(-100%)",
+                          "--subtotal-x-shift": `${subtotalAlign}px`,
+                              "--subtotal-amount-x-shift": `${subtotalAmountAlign}px`,
+                              "--grand-total-x-shift": `${grandTotalAlign}px`,
                         }}
                       >
                         {renderSlot(bandTopFooter, i)}
@@ -1289,6 +1830,9 @@ export default function PrintPreview({
                           top: `calc(${activeWindow.bottom}mm + 5px)`,
                           left: `${marginValues.left}mm`,
                           right: `${marginValues.right}mm`,
+                          "--subtotal-x-shift": `${subtotalAlign}px`,
+                              "--subtotal-amount-x-shift": `${subtotalAmountAlign}px`,
+                              "--grand-total-x-shift": `${grandTotalAlign}px`,
                         }}
                       >
                         {renderSlot(bandFooter, i)}
@@ -1304,6 +1848,7 @@ export default function PrintPreview({
                       marginBottom: footer
                         ? `${marginValues.footer}mm`
                         : undefined,
+                      "--grand-total-x-shift": `${grandTotalAlign}px`,
                     }}
                   >
                     {footer}
@@ -1363,13 +1908,57 @@ export default function PrintPreview({
                         <div
                           style={{
                             position: "absolute",
-                            top: `${marginValues.top}mm`,
+                            top: `${
+                              headerFollowsContentGuide && headerGuideMm !== null
+                                ? headerGuideMm
+                                : marginValues.top
+                            }mm`,
                             left: `${marginValues.left}mm`,
                             right: `${marginValues.right}mm`,
+                            transform:
+                              headerFollowsContentGuide && headerGuideMm !== null
+                                ? `translateY(calc(-100% + ${HEADER_GUIDE_GAP_PX}px))`
+                                : undefined,
                           }}
                         >
                           {children}
                         </div>
+                        {aoRow && aoGuideMm !== null && (
+                          <div
+                            style={{
+                              position: "absolute",
+                              top: `${aoGuideMm}mm`,
+                              left: `${marginValues.left}mm`,
+                              right: `${marginValues.right}mm`,
+                              transform: "translateY(-50%)",
+                              "--client-x-shift": `${clientXShiftPx}px`,
+                              "--date-x-shift": `${dateAlign}px`,
+                                  "--dash-x-shift": `${dashAlign}px`,
+                              "--qty-x-shift": `${qtyAlign}px`,
+                              "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                              ...aoFieldShiftVars,
+                            }}
+                          >
+                            {aoRow}
+                          </div>
+                        )}
+                        {subHeaderRows.map(
+                          (row, idx) =>
+                            row && subGuidePositions[idx] !== undefined ? (
+                              <div
+                                key={idx}
+                                style={{
+                                  position: "absolute",
+                                  top: `${subGuidePositions[idx]}mm`,
+                                  left: `${marginValues.left}mm`,
+                                  right: `${marginValues.right}mm`,
+                                  transform: "translateY(-50%)",
+                                }}
+                              >
+                                {row}
+                              </div>
+                            ) : null,
+                        )}
                         <div
                           style={{
                             position: "absolute",
@@ -1378,6 +1967,11 @@ export default function PrintPreview({
                             right: `${marginValues.right}mm`,
                             height: sliceH,
                             overflow: "hidden",
+                            "--qty-x-shift": `${qtyAlign}px`,
+                            "--item-x-shift": `${itemAlign}px`,
+                            "--qty-guide-delta": `${qtyGuideDeltaPx}px`,
+                            "--unit-price-x-shift": `${priceAlign.unit}px`,
+                            "--total-price-x-shift": `${priceAlign.total}px`,
                           }}
                         >
                           <div
@@ -1396,6 +1990,9 @@ export default function PrintPreview({
                               left: `${marginValues.left}mm`,
                               right: `${marginValues.right}mm`,
                               transform: "translateY(-100%)",
+                              "--subtotal-x-shift": `${subtotalAlign}px`,
+                              "--subtotal-amount-x-shift": `${subtotalAmountAlign}px`,
+                              "--grand-total-x-shift": `${grandTotalAlign}px`,
                             }}
                           >
                             {renderSlot(bandTopFooter, i)}
@@ -1408,6 +2005,9 @@ export default function PrintPreview({
                               top: `calc(${activeWindow.bottom}mm + 5px)`,
                               left: `${marginValues.left}mm`,
                               right: `${marginValues.right}mm`,
+                              "--subtotal-x-shift": `${subtotalAlign}px`,
+                              "--subtotal-amount-x-shift": `${subtotalAmountAlign}px`,
+                              "--grand-total-x-shift": `${grandTotalAlign}px`,
                             }}
                           >
                             {renderSlot(bandFooter, i)}
@@ -1437,6 +2037,7 @@ export default function PrintPreview({
                           marginBottom: footer
                             ? `${marginValues.footer}mm`
                             : undefined,
+                          "--grand-total-x-shift": `${grandTotalAlign}px`,
                         }}
                       >
                         {footer}
@@ -1489,6 +2090,10 @@ export default function PrintPreview({
             showCheckActual={Boolean(previewOverlay)}
             checkActual={checkActual}
             setCheckActual={setCheckActual}
+            showRuler={showRuler}
+            setShowRuler={setShowRuler}
+            hideGuideLines={hideGuideLines}
+            setHideGuideLines={setHideGuideLines}
             dragEnabled={dragEnabled}
             onToggleDrag={() => setDragEnabled((v) => !v)}
             onPrint={() => {

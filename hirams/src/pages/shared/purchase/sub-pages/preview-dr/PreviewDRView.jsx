@@ -5,6 +5,7 @@ import PageLayout from "../../../../../components/layouts/page/content-page/inde
 import BaseButton from "../../../../../components/ui/form/BaseButton.jsx";
 import icons from "../../../../../utils/style/iconFormatStyles.jsx";
 import PrintPreview from "../../../../../components/ui/print-preview/PrintPreview.jsx";
+import EditableCell from "../../../../../components/ui/print-preview/EditableCell.jsx";
 import PreviewFormOverlay from "../../../../../components/ui/print-preview/PreviewFormOverlay.jsx";
 import { getPrintLayoutProps } from "../../../../../constants/defaultPrintLayout.js";
 import PrintPreviewPageFooter from "../../../../../components/ui/print-preview/PrintPreviewPageFooter.jsx";
@@ -25,8 +26,9 @@ const cellSx = {
 };
 
 // ---- ADJUST THIS to move the whole Client Info block (Name/TIN/Address/Style) ----
+// Kept in sync with the SI preview so the SOLD TO block lands in the same spot.
 const CLIENT_INFO_BLOCK_OFFSET = {
-  top: 92,
+  top: 82,
   bottom: 0,
   left: 48,
   right: 0,
@@ -35,7 +37,8 @@ const CLIENT_INFO_BLOCK_OFFSET = {
 // ---- ADJUST THIS: HiRams' SOLD TO box sits higher on its pre-printed form ----
 // This is the space above the client nickname. Lower value = nickname closer
 // to the top. Other companies keep CLIENT_INFO_BLOCK_OFFSET above.
-const HIRAMS_CLIENT_INFO_BLOCK_OFFSET = { top: 30 };
+// Matches the SI preview's HiRams offset (PGOM / address / TIN block).
+const HIRAMS_CLIENT_INFO_BLOCK_OFFSET = { top: 18 };
 
 // ---- ADJUST THIS for extra spacing on each individual line inside the block ----
 const CLIENT_INFO_LINE_PADDING = {
@@ -45,16 +48,86 @@ const CLIENT_INFO_LINE_PADDING = {
   right: 0,
 };
 
+// ---- ADJUST THIS (non-HiRams only): how far right the client block sits ----
+const NON_HIRAMS_CLIENT_INFO_LEFT = 60;
+const CLIENT_INFO_RIGHT_GAP = 24;
+// Negative moves the date / dash column left toward the client text.
+const CLIENT_INFO_RIGHT_SHIFT = -96;
+const HIRAMS_DATE_RIGHT_SHIFT = -60;
+const HIRAMS_DASH_LEFT_SHIFT = 72;
+
+// ---- ADJUST THIS (non-HiRams only): extra space above the Business Style
+// line (e.g. "Government") so it drops a little below the address ----
+const BUSINESS_STYLE_EXTRA_TOP = 8;
+
 // HiRams' pre-printed SOLD TO box has tighter line spacing. Pulling each
 // sub-line up with a negative margin makes them stack on each other, so the
 // spacing is tightened with paddingTop instead (see hiramsSubLineCellSx).
 
 // ---- ADJUST THIS to move the whole AO row (Contact Person / Number / Code) ----
 const AO_ROW_OFFSET = {
-  top: 25,
+  top: 19,
   bottom: 0,
-  left: 195,
+  left: 0,
   right: 160,
+};
+// Each value in the AO row is anchored at its own fixed position, so changing
+// one field never moves the others.
+const AO_FIELD_LEFT = {
+  firstDash: -12,
+  secondDash: 96,
+  name: 168,
+  number: 360,
+  code: 448,
+  trailingDash: 560,
+  lastDash: 652,
+};
+
+const aoFieldSx = (left) => ({
+  position: "absolute",
+  left,
+  top: 0,
+  textAlign: "center",
+  whiteSpace: "nowrap",
+});
+
+// Each AO field follows its own vertical guide.
+const aoFirstDashSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.firstDash),
+  transform: "translateX(var(--qty-guide-delta, 0px))", // 20mm
+  color: "var(--ao-first-guide-color, inherit)",
+};
+const aoSecondDashSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.secondDash),
+  transform: "translateX(var(--ao-second-x-shift, 0px))", // 47.54mm
+  color: "var(--ao-second-guide-color, inherit)",
+};
+const aoNameSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.name),
+  fontWeight: 600,
+  textTransform: "uppercase",
+  transform: "translateX(var(--ao-name-x-shift, 0px))", // 80.47mm
+  color: "var(--ao-name-guide-color, inherit)",
+};
+const aoNumberSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.number),
+  transform: "translateX(var(--ao-number-x-shift, 0px))", // 117.63mm
+  color: "var(--ao-number-guide-color, inherit)",
+};
+const aoCodeSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.code),
+  transform: "translateX(var(--ao-code-x-shift, 0px))", // 143.5mm
+  color: "var(--ao-code-guide-color, inherit)",
+};
+const aoTrailingDashSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.trailingDash),
+  transform: "translateX(var(--ao-trailing-x-shift, 0px))", // 170.55mm
+  color: "var(--ao-trailing-guide-color, inherit)",
+};
+const aoLastDashSx = {
+  ...aoFieldSx(AO_FIELD_LEFT.lastDash),
+  transform: "translateX(var(--ao-last-x-shift, 0px))", // 194.54mm
+  color: "var(--ao-last-guide-color, inherit)",
 };
 
 // ---- ADJUST THIS to move the Qty / UOM / Name row for each item ----
@@ -73,12 +146,16 @@ const ITEM_COLUMNS = {
   gap: 8,
 };
 
+// ---- ADJUST THIS: gap between the qty and UOM values only ----
+const QTY_UOM_GAP = 0;
+
 // HiRams' pre-printed form has a wider QUANTITY column, so its qty number
 // sits further right than on the other companies' forms.
 const HIRAMS_QTY_WIDTH = 64;
 
-// HiRams' item row AND its spec / serial lines shift right together.
-const HIRAMS_ITEM_ROW_LEFT_SHIFT = 30;
+// HiRams' item name AND its spec / serial lines shift together. Lower = they
+// sit further left; the qty number and UOM keep their fixed positions.
+const HIRAMS_ITEM_ROW_LEFT_SHIFT = 10;
 // Total horizontal space the name is indented by, within the item row.
 const NAME_INDENT =
   ITEM_COLUMNS.qtyWidth +
@@ -117,15 +194,32 @@ const clientInfoBlockWrapperSx = {
   marginRight: CLIENT_INFO_BLOCK_OFFSET.right,
 };
 
+// Non-HiRams forms push the whole SOLD TO block further right; HiRams keeps
+// the original left offset above.
+const nonHiramsClientInfoBlockWrapperSx = {
+  ...clientInfoBlockWrapperSx,
+  marginLeft: NON_HIRAMS_CLIENT_INFO_LEFT,
+  display: "flex",
+  alignItems: "flex-start",
+  gap: CLIENT_INFO_RIGHT_GAP,
+};
+
+const businessStyleCellSx = {
+  ...clientInfoCellSx,
+  paddingTop: CLIENT_INFO_LINE_PADDING.top + BUSINESS_STYLE_EXTRA_TOP,
+};
+
 const hiramsClientInfoBlockWrapperSx = {
   ...clientInfoBlockWrapperSx,
   marginTop: HIRAMS_CLIENT_INFO_BLOCK_OFFSET.top,
+  display: "flex",
+  alignItems: "flex-start",
+  gap: CLIENT_INFO_RIGHT_GAP,
 };
 
 const aoRowWrapperSx = {
-  display: "flex",
-  alignItems: "flex-start",
-  justifyContent: "space-between",
+  position: "relative",
+  height: 22,
   marginTop: AO_ROW_OFFSET.top,
   marginBottom: AO_ROW_OFFSET.bottom,
   marginLeft: AO_ROW_OFFSET.left,
@@ -193,9 +287,12 @@ export default function PreviewDRView({
 }) {
   const navigate = useNavigate();
   const [printControls, setPrintControls] = React.useState(null);
+  const todayValue = new Date().toLocaleDateString("en-US");
 
   const layoutProps = getPrintLayoutProps("DR", companyId);
   const banded = Boolean(layoutProps.contentWindowMm);
+  const hasTopGuides = Boolean(layoutProps.topRulerGuides?.length);
+  const hasSubGuides = Boolean(layoutProps.subRulerGuides?.length);
 
   // Effective item-row columns. Widening the qty column pushes the (right-
   // aligned) quantity number to the right and keeps specs/serials indented
@@ -215,6 +312,8 @@ export default function PreviewDRView({
   const subLineWrapperSx = {
     ...itemSubLineWrapperSx,
     marginLeft: rowLeft,
+    color: "var(--item-guide-color, inherit)",
+    transform: "translateX(var(--item-x-shift, 0px))",
   };
   const subLineSpacerSx = { ...itemSubLineSpacerSx, width: nameIndent };
 
@@ -223,53 +322,92 @@ export default function PreviewDRView({
     <table style={TABLE_STYLE}>
       {COLGROUP}
       <tbody>
+        {!(banded && hasTopGuides && hasSubGuides) && (
         <tr style={{ height: 22 }}>
           <td colSpan={4} style={cellSx}>
             <div
               style={
                 isHirams
                   ? hiramsClientInfoBlockWrapperSx
-                  : clientInfoBlockWrapperSx
+                  : nonHiramsClientInfoBlockWrapperSx
               }
             >
-              <div style={clientInfoCellSx}>{clientName}</div>
-              {isHirams ? (
-                <>
-                  {clientAddress && (
-                    <div style={hiramsSubLineCellSx}>{clientAddress}</div>
-                  )}
-                  {clientTIN && (
-                    <div style={hiramsSubLineCellSx}>{clientTIN}</div>
-                  )}
-                </>
-              ) : (
-                <>
-                  {clientTIN && (
-                    <div style={clientInfoCellSx}>{clientTIN}</div>
-                  )}
-                  {clientAddress && (
-                    <div style={clientInfoCellSx}>{clientAddress}</div>
-                  )}
-                </>
-              )}
-              {!isHirams && (
-                <div style={clientInfoCellSx}>{clientBusinessStyle}</div>
-              )}
+              <div style={{ flex: 1 }}>
+                <div style={clientInfoCellSx}><EditableCell.Inline id="dr-client-0" initialValue={clientName} /></div>
+                {isHirams ? (
+                  <>
+                    {clientAddress && (
+                      <div style={hiramsSubLineCellSx}><EditableCell.Inline id="dr-client-1" initialValue={clientAddress} /></div>
+                    )}
+                    {clientTIN && (
+                      <div style={hiramsSubLineCellSx}><EditableCell.Inline id="dr-client-2" initialValue={clientTIN} /></div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {clientTIN && (
+                      <div style={clientInfoCellSx}><EditableCell.Inline id="dr-client-1" initialValue={clientTIN} /></div>
+                    )}
+                    {clientAddress && (
+                      <div style={clientInfoCellSx}><EditableCell.Inline id="dr-client-2" initialValue={clientAddress} /></div>
+                    )}
+                  </>
+                )}
+                {!isHirams && (
+                  <div style={businessStyleCellSx}><EditableCell.Inline id="dr-client-3" initialValue={clientBusinessStyle} /></div>
+                )}
+              </div>
+              <div
+                style={{
+                  transform: `translateX(${
+                    isHirams ? HIRAMS_DATE_RIGHT_SHIFT : CLIENT_INFO_RIGHT_SHIFT
+                  }px)`,
+                }}
+              >
+                <div style={clientInfoCellSx}><EditableCell.Inline id="dr-client-date" initialValue={todayValue} /></div>
+                <div
+                  style={{
+                    ...(isHirams ? hiramsSubLineCellSx : clientInfoCellSx),
+                    textAlign: "left",
+                    ...(isHirams && {
+                      transform: `translateX(-${HIRAMS_DASH_LEFT_SHIFT}px)`,
+                    }),
+                  }}
+                >
+                  <EditableCell.Inline id="dr-client-dash-1" initialValue="" wide />
+                </div>
+                {isHirams && (
+                  <div
+                    style={{
+                      ...hiramsSubLineCellSx,
+                      textAlign: "left",
+                      transform: `translateX(-${HIRAMS_DASH_LEFT_SHIFT}px)`,
+                    }}
+                  >
+                    <EditableCell.Inline id="dr-client-dash-2" initialValue="" wide />
+                  </div>
+                )}
+              </div>
             </div>
           </td>
         </tr>
+        )}
 
         <tr style={{ height: 30 }}>
           <td colSpan={4} style={cellSx} />
         </tr>
 
-        {!isHirams && (
+        {!isHirams && !(banded && hasTopGuides) && (
           <tr style={{ height: 22 }}>
             <td colSpan={4} style={cellSx}>
               <div style={aoRowWrapperSx}>
-                <div style={{ fontWeight: 600 }}>{contactPerson}</div>
-                <div>{contactNumber}</div>
-                <div style={{ textAlign: "right" }}>{code}</div>
+                <div style={aoFirstDashSx}><EditableCell.Inline id="dr-ao-dash-1" initialValue="" wide /></div>
+                <div style={aoSecondDashSx}><EditableCell.Inline id="dr-ao-dash-2" initialValue="" wide /></div>
+                <div style={aoNameSx}><EditableCell.Inline id="dr-ao-name" initialValue={contactPerson} /></div>
+                <div style={aoNumberSx}><EditableCell.Inline id="dr-ao-number" initialValue={contactNumber} /></div>
+                <div style={aoCodeSx}><EditableCell.Inline id="dr-ao-code" initialValue={code} /></div>
+                <div style={aoTrailingDashSx}><EditableCell.Inline id="dr-ao-dash-3" initialValue="" wide /></div>
+                <div style={aoLastDashSx}><EditableCell.Inline id="dr-ao-dash-4" initialValue="" wide /></div>
               </div>
             </td>
           </tr>
@@ -281,6 +419,137 @@ export default function PreviewDRView({
       </tbody>
     </table>
   );
+
+  // In band mode the AO row is its own layer, anchored to the second top guide
+  // so it moves independently of the client-info block.
+  const aoRowFields = (
+    <div style={{ ...aoRowWrapperSx, marginTop: 0 }}>
+      <div style={aoFirstDashSx}><EditableCell.Inline id="dr-ao-dash-1" initialValue="" wide /></div>
+      <div style={aoSecondDashSx}><EditableCell.Inline id="dr-ao-dash-2" initialValue="" wide /></div>
+      <div style={aoNameSx}><EditableCell.Inline id="dr-ao-name" initialValue={contactPerson} /></div>
+      <div style={aoNumberSx}><EditableCell.Inline id="dr-ao-number" initialValue={contactNumber} /></div>
+      <div style={aoCodeSx}><EditableCell.Inline id="dr-ao-code" initialValue={code} /></div>
+      <div style={aoTrailingDashSx}><EditableCell.Inline id="dr-ao-dash-3" initialValue="" wide /></div>
+      <div style={aoLastDashSx}><EditableCell.Inline id="dr-ao-dash-4" initialValue="" wide /></div>
+    </div>
+  );
+
+  const aoRowBlock =
+    !isHirams && banded && hasTopGuides ? (
+      <div style={{ padding: "0 32px", boxSizing: "border-box" }}>
+        <table style={TABLE_STYLE}>
+          {COLGROUP}
+          <tbody>
+            <tr style={{ height: 22 }}>
+              <td colSpan={4} style={cellSx}>
+                {aoRowFields}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    ) : null;
+
+  // In band mode each client-info line is its own layer, anchored to its
+  // matching green sub-guide.
+  const clientRightCol = (lines, hiramsSub = false, idKey = "value") => (
+    <div>
+      {lines.map((text, i) => {
+        const isDash = idKey.startsWith("dash");
+        return (
+          <div
+            key={i}
+            {...(isDash
+              ? { "data-dash-col": true }
+              : { "data-date-col": true })}
+            style={{
+              transform: `translateX(var(${
+                isDash ? "--dash-x-shift" : "--date-x-shift"
+              }, 0px))`,
+              color: `var(${isDash ? "--dash-guide-color" : "--date-guide-color"}, inherit)`,
+            }}
+          >
+            <div
+              style={
+                hiramsSub || (isHirams && isDash)
+                  ? {
+                      ...hiramsSubLineCellSx,
+                      textAlign: "left",
+                      paddingTop: 0,
+                    }
+                  : { ...clientInfoCellSx, textAlign: "left", paddingTop: 0 }
+              }
+            >
+              <EditableCell.Inline
+                id={`dr-client-right-${idKey}`}
+                initialValue={text}
+                wide={isDash}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const clientLine = (text, cellStyle, right = null, lineIndex = 0) => (
+    <div
+      style={{
+        padding: "0 32px",
+        boxSizing: "border-box",
+        display: "flex",
+        alignItems: "flex-start",
+        gap: CLIENT_INFO_RIGHT_GAP,
+        marginLeft: isHirams ? 48 : 60,
+      }}
+    >
+      <div
+        style={{
+          flex: 1,
+          color: `var(--client-line-${lineIndex}-color, inherit)`,
+          transform: "translateX(var(--client-x-shift, 0px))",
+        }}
+      >
+        <div style={{ ...cellStyle, paddingTop: 0 }}><EditableCell.Inline id={`dr-client-${lineIndex}`} initialValue={text} /></div>
+      </div>
+      {right}
+    </div>
+  );
+
+  const subHeaderRows = banded && hasTopGuides && hasSubGuides
+    ? [
+        clientLine(
+          clientName,
+          clientInfoCellSx,
+          clientRightCol([todayValue], false, "date"),
+          0,
+        ),
+        isHirams
+          ? clientLine(
+              clientAddress,
+              hiramsSubLineCellSx,
+              clientRightCol([""], true, "dash-1"),
+              1,
+            )
+          : clientLine(
+              clientTIN,
+              clientInfoCellSx,
+              clientRightCol([""], false, "dash-1"),
+              1,
+            ),
+        isHirams
+          ? clientLine(
+              clientTIN,
+              hiramsSubLineCellSx,
+              clientRightCol([""], true, "dash-2"),
+              2,
+            )
+          : clientLine(clientAddress, clientInfoCellSx, null, 2),
+        ...(isHirams
+          ? []
+          : [clientLine(clientBusinessStyle, businessStyleCellSx, null, 3)]),
+      ]
+    : [];
 
   // Item rows are the only part placed in (and paginated by) the guide band.
   const itemRows = (
@@ -301,24 +570,42 @@ export default function PreviewDRView({
               <td colSpan={4} style={cellSx}>
                 <div style={i > 0 ? tightItemRowSx : itemRowSx}>
                   <div
+                    data-qty-group
                     style={{
-                      textAlign: "right",
-                      width: qtyBoxWidth,
-                      flexShrink: 0,
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: QTY_UOM_GAP,
+                      color: "var(--qty-guide-color, inherit)",
+                      transform: "translateX(var(--qty-x-shift, 0px))",
                     }}
                   >
-                    {fmtQty(item.itemQty)}
+                    <div
+                      style={{
+                        width: qtyBoxWidth + ITEM_COLUMNS.uomWidth,
+                        flexShrink: 0,
+                        textAlign: "center",
+                      }}
+                    >
+                      <EditableCell.Inline
+                        id={`dr-item-qty-uom-${i}`}
+                        initialValue={`${fmtQty(item.itemQty)} ${item.itemUOM}`}
+                        wide
+                      />
+                    </div>
                   </div>
                   <div
+                    data-item-name
                     style={{
-                      width: ITEM_COLUMNS.uomWidth,
-                      flexShrink: 0,
+                      fontWeight: 700,
+                      marginLeft: nameShift,
+                      color: "var(--item-guide-color, inherit)",
+                      transform: "translateX(var(--item-x-shift, 0px))",
                     }}
                   >
-                    {item.itemUOM}
-                  </div>
-                  <div style={{ fontWeight: 700, marginLeft: nameShift }}>
-                    {item.itemName}
+                    <EditableCell.Inline
+                      id={`dr-item-name-${i}`}
+                      initialValue={item.itemName}
+                    />
                   </div>
                 </div>
               </td>
@@ -337,7 +624,13 @@ export default function PreviewDRView({
                 <td colSpan={4} style={specLineCellSx}>
                   <div style={subLineWrapperSx}>
                     <div style={subLineSpacerSx} />
-                    <div>{line}</div>
+                    <div>
+                      <EditableCell.Inline
+                        id={`dr-item-spec-${i}-${li}`}
+                        initialValue={line}
+                        wide
+                      />
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -349,7 +642,11 @@ export default function PreviewDRView({
                   <div style={subLineWrapperSx}>
                     <div style={subLineSpacerSx} />
                     <div style={{ fontWeight: 700, fontStyle: "italic" }}>
-                      S/N: {item.serials.join(", ")}
+                      <EditableCell.Inline
+                        id={`dr-item-serial-${i}`}
+                        initialValue={`S/N: ${item.serials.join(", ")}`}
+                        wide
+                      />
                     </div>
                   </div>
                 </td>
@@ -407,6 +704,9 @@ export default function PreviewDRView({
             </div>
           ) : null
         }
+        headerFollowsContentGuide={Boolean(layoutProps.topRulerGuides?.length)}
+        aoRow={aoRowBlock}
+        subHeaderRows={subHeaderRows}
         onExport={() => console.log("wire up export")}
         onControlsReady={setPrintControls}
         hideHeaderControls={true}

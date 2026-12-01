@@ -23,6 +23,9 @@ import PanToolOutlined from "@mui/icons-material/PanToolOutlined";
 import BackHandOutlined from "@mui/icons-material/BackHandOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
+import StraightenOutlined from "@mui/icons-material/StraightenOutlined";
+import GridOnOutlined from "@mui/icons-material/GridOnOutlined";
+import GridOffOutlined from "@mui/icons-material/GridOffOutlined";
 
 import ZoomInOutlined from "@mui/icons-material/ZoomInOutlined";
 import ZoomOutOutlined from "@mui/icons-material/ZoomOutOutlined";
@@ -76,6 +79,10 @@ export default function PrintPreviewRightPanel({
   showCheckActual = false,
   checkActual = false,
   setCheckActual,
+  showRuler = false,
+  setShowRuler,
+  hideGuideLines = false,
+  setHideGuideLines,
   onPrint,
   onSavePdf,
   pdfBusy,
@@ -177,7 +184,133 @@ export default function PrintPreviewRightPanel({
             gap: 2.25,
           }}
         >
-          {/* SECTION: PRINT OPTIONS */}
+          {/* SECTION: CHECK ACTUAL — only shown by documents that ship a
+              blank-form template (Sales Invoice and Delivery Receipt). */}
+          {showCheckActual && (
+            <Box sx={{ display: "flex", flexDirection: "column" }}>
+              <Box
+                sx={{
+                  bgcolor: colors.innerBg,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: 2,
+                  p: 1.75,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 1.25,
+                }}
+              >
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => setCheckActual?.(!checkActual)}
+                  sx={{
+                    flex: 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 1,
+                    py: 1.1,
+                    px: 2,
+                    borderRadius: 1.5,
+                    bgcolor: checkActual ? colors.blueSurface : colors.btnBg,
+                    border: `1px solid ${checkActual ? colors.blueBorder : colors.btnBorder}`,
+                    color: checkActual ? colors.blueTextStrong : colors.textPrimary,
+                    fontWeight: 600,
+                    fontSize: "0.8rem",
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                    "&:hover": {
+                      bgcolor: checkActual ? colors.blueBgSoft : colors.btnHoverBg,
+                    },
+                    "&:active": { opacity: 0.8 },
+                  }}
+                >
+                  {checkActual ? (
+                    <VisibilityOffOutlined sx={{ fontSize: 18 }} />
+                  ) : (
+                    <VisibilityOutlined sx={{ fontSize: 18 }} />
+                  )}
+                  {checkActual ? "Hide Actual" : "Check Actual"}
+                </Box>
+
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => setShowRuler?.(!showRuler)}
+                  title={showRuler ? "Hide Ruler" : "Show Ruler"}
+                  sx={{
+                    width: 40,
+                    flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    py: 1.1,
+                    px: 0,
+                    borderRadius: 1.5,
+                    bgcolor: showRuler ? colors.blueSurface : colors.btnBg,
+                    border: `1px solid ${showRuler ? colors.blueBorder : colors.btnBorder}`,
+                    color: showRuler ? colors.blueTextStrong : colors.textPrimary,
+                    fontWeight: 600,
+                    fontSize: "0.8rem",
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                    "&:hover": {
+                      bgcolor: showRuler ? colors.blueBgSoft : colors.btnHoverBg,
+                    },
+                    "&:active": { opacity: 0.8 },
+                  }}
+                >
+                  <StraightenOutlined sx={{ fontSize: 18 }} />
+                </Box>
+
+                {showRuler && (
+                  <Box
+                    component="button"
+                    type="button"
+                    onClick={() => setHideGuideLines?.(!hideGuideLines)}
+                    title={hideGuideLines ? "Show Guide Lines" : "Hide Guide Lines"}
+                    sx={{
+                      width: 40,
+                      flexShrink: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      py: 1.1,
+                      px: 0,
+                      borderRadius: 1.5,
+                      bgcolor: hideGuideLines
+                        ? colors.blueSurface
+                        : colors.btnBg,
+                      border: `1px solid ${hideGuideLines ? colors.blueBorder : colors.btnBorder}`,
+                      color: hideGuideLines
+                        ? colors.blueTextStrong
+                        : colors.textPrimary,
+                      fontWeight: 600,
+                      fontSize: "0.8rem",
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                      "&:hover": {
+                        bgcolor: hideGuideLines
+                          ? colors.blueBgSoft
+                          : colors.btnHoverBg,
+                      },
+                      "&:active": { opacity: 0.8 },
+                    }}
+                  >
+                    {hideGuideLines ? (
+                      <GridOffOutlined sx={{ fontSize: 18 }} />
+                    ) : (
+                      <GridOnOutlined sx={{ fontSize: 18 }} />
+                    )}
+                  </Box>
+                )}
+                </Box>
+              </Box>
+            </Box>
+          )}
+
+          {/* SECTION: PRINT */}
           <Box sx={{ display: "flex", flexDirection: "column" }}>
             <Box
               sx={{
@@ -187,7 +320,7 @@ export default function PrintPreviewRightPanel({
                 p: 1.75,
                 display: "flex",
                 flexDirection: "column",
-                gap: 1.5,
+                gap: 1.25,
               }}
             >
               {/* Paper Size */}
@@ -387,93 +520,16 @@ export default function PrintPreviewRightPanel({
                   </Select>
                 </FormControl>
               </Box>
-            </Box>
-          </Box>
 
-          {/* SECTION: CHECK ACTUAL — only shown by documents that ship a
-              blank-form template (Sales Invoice and Delivery Receipt). */}
-          {showCheckActual && (
-            <Box sx={{ display: "flex", flexDirection: "column" }}>
-              <Box
-                sx={{
-                  bgcolor: colors.innerBg,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: 2,
-                  p: 1.75,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 1.25,
-                }}
-              >
-                <Typography
-                  sx={{
-                    fontSize: "0.75rem",
-                    color: colors.textSecondary,
-                    lineHeight: 1.4,
-                  }}
-                >
-                  Overlay the blank template to check that the printed content
-                  lines up with the actual document.
-                </Typography>
-                <Box
-                  component="button"
-                  type="button"
-                  onClick={() => setCheckActual?.(!checkActual)}
-                  sx={{
-                    width: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 1,
-                    py: 1.1,
-                    px: 2,
-                    borderRadius: 1.5,
-                    bgcolor: checkActual ? colors.blueSurface : colors.btnBg,
-                    border: `1px solid ${checkActual ? colors.blueBorder : colors.btnBorder}`,
-                    color: checkActual ? colors.blueTextStrong : colors.textPrimary,
-                    fontWeight: 600,
-                    fontSize: "0.8rem",
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                    "&:hover": {
-                      bgcolor: checkActual ? colors.blueBgSoft : colors.btnHoverBg,
-                    },
-                    "&:active": { opacity: 0.8 },
-                  }}
-                >
-                  {checkActual ? (
-                    <VisibilityOffOutlined sx={{ fontSize: 18 }} />
-                  ) : (
-                    <VisibilityOutlined sx={{ fontSize: 18 }} />
-                  )}
-                  {checkActual ? "Hide Actual" : "Check Actual"}
-                </Box>
-              </Box>
-            </Box>
-          )}
-
-          {/* SECTION: PRINT */}
-          <Box sx={{ display: "flex", flexDirection: "column" }}>
-            <Box
-              sx={{
-                bgcolor: colors.innerBg,
-                border: `1px solid ${colors.border}`,
-                borderRadius: 2,
-                p: 1.75,
-                display: "flex",
-                flexDirection: "column",
-                gap: 1.25,
-              }}
-            >
               <Typography
                 sx={{
-                  fontSize: "0.75rem",
+                  fontSize: "0.72rem",
+                  fontWeight: 600,
                   color: colors.textSecondary,
-                  lineHeight: 1.4,
+                  mb: 0.5,
                 }}
               >
-                Send the formatted document directly to your printer or system
-                dialog.
+                Print
               </Typography>
               <Box
                 component="button"
@@ -503,34 +559,74 @@ export default function PrintPreviewRightPanel({
                 }}
               >
                 <PrintOutlined sx={{ fontSize: 18, color: colors.blueText }} />
-                Print Document
+                Print
               </Box>
-            </Box>
-          </Box>
 
-          {/* SECTION: COPY AS IMAGE */}
-          <Box sx={{ display: "flex", flexDirection: "column" }}>
-            <Box
-              sx={{
-                bgcolor: colors.innerBg,
-                border: `1px solid ${colors.border}`,
-                borderRadius: 2,
-                p: 1.75,
-                display: "flex",
-                flexDirection: "column",
-                gap: 1.25,
-              }}
-            >
-              <Typography
+              {/* File Format */}
+              <Box>
+                <Typography
+                  sx={{
+                    fontSize: "0.72rem",
+                    fontWeight: 600,
+                    color: colors.textSecondary,
+                    mb: 0.5,
+                  }}
+                >
+                  File Format
+                </Typography>
+                <FormControl fullWidth size="small">
+                  <Select
+                    value={saveFormat}
+                    onChange={(e) => setSaveFormat(e.target.value)}
+                    sx={{
+                      fontSize: "0.8rem",
+                      bgcolor: colors.btnBg,
+                      borderRadius: 1.5,
+                      "& .MuiOutlinedInput-notchedOutline": {
+                        borderColor: colors.borderLight,
+                      },
+                    }}
+                  >
+                    <MenuItem value="pdf" sx={{ fontSize: "0.8rem" }}>
+                      {`${pdfFileName}.pdf`}
+                    </MenuItem>
+                  </Select>
+                </FormControl>
+              </Box>
+
+              <Box
+                component="button"
+                type="button"
+                disabled={pdfBusy}
+                onClick={onSavePdf}
                 sx={{
-                  fontSize: "0.75rem",
-                  color: colors.textSecondary,
-                  lineHeight: 1.4,
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 1,
+                  py: 1.1,
+                  px: 2,
+                  borderRadius: 1.5,
+                  bgcolor: colors.blueSurface,
+                  border: `1px solid ${colors.blueBorder}`,
+                  color: colors.blueTextStrong,
+                  fontWeight: 600,
+                  fontSize: "0.8rem",
+                  cursor: pdfBusy ? "wait" : "pointer",
+                  opacity: pdfBusy ? 0.7 : 1,
+                  transition: "all 0.15s ease",
+                  "&:hover": {
+                    bgcolor: colors.blueBgSoft,
+                  },
+                  "&:active": { opacity: 0.8 },
                 }}
               >
-                Copy the full document with its margins as an image, ready to
-                paste anywhere.
-              </Typography>
+                <DownloadOutlined sx={{ fontSize: 18 }} />
+                {pdfBusy ? "Saving PDF…" : "Save as PDF"}
+              </Box>
+
+              {/* Copy as Image */}
               <Box
                 component="button"
                 type="button"
@@ -576,116 +672,6 @@ export default function PrintPreviewRightPanel({
             </Box>
           </Box>
 
-          {/* SECTION: SAVE AS */}
-          <Box sx={{ display: "flex", flexDirection: "column" }}>
-            <Box
-              sx={{
-                bgcolor: colors.innerBg,
-                border: `1px solid ${colors.border}`,
-                borderRadius: 2,
-                p: 1.75,
-                display: "flex",
-                flexDirection: "column",
-                gap: 1.5,
-              }}
-            >
-              <Box>
-                <Typography
-                  sx={{
-                    fontSize: "0.72rem",
-                    fontWeight: 600,
-                    color: colors.textSecondary,
-                    mb: 0.5,
-                  }}
-                >
-                  File Format
-                </Typography>
-                <FormControl fullWidth size="small">
-                  <Select
-                    value={saveFormat}
-                    onChange={(e) => setSaveFormat(e.target.value)}
-                    sx={{
-                      fontSize: "0.8rem",
-                      bgcolor: colors.btnBg,
-                      borderRadius: 1.5,
-                      "& .MuiOutlinedInput-notchedOutline": {
-                        borderColor: colors.borderLight,
-                      },
-                    }}
-                  >
-                    <MenuItem value="pdf" sx={{ fontSize: "0.8rem" }}>
-                      PDF Document (.pdf)
-                    </MenuItem>
-                  </Select>
-                </FormControl>
-              </Box>
-
-              {/* File Title — the name the download lands under. Long
-                  names ellipsize rather than stretching the card. */}
-              <Box>
-                <Typography
-                  sx={{
-                    fontSize: "0.72rem",
-                    fontWeight: 600,
-                    color: colors.textSecondary,
-                    mb: 0.5,
-                  }}
-                >
-                  File Title
-                </Typography>
-                <Box
-                  sx={{
-                    fontSize: "0.8rem",
-                    fontStyle: "italic",
-                    bgcolor: colors.btnBg,
-                    border: 1,
-                    borderColor: colors.borderLight,
-                    borderRadius: 1.5,
-                    px: 1.25,
-                    py: 0.8,
-                    color: colors.textPrimary,
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-word",
-                    overflowWrap: "break-word",
-                  }}
-                >
-                  {pdfFileName}.pdf
-                </Box>
-              </Box>
-
-              <Box
-                component="button"
-                type="button"
-                disabled={pdfBusy}
-                onClick={onSavePdf}
-                sx={{
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 1,
-                  py: 1.1,
-                  px: 2,
-                  borderRadius: 1.5,
-                  bgcolor: colors.blueSurface,
-                  border: `1px solid ${colors.blueBorder}`,
-                  color: colors.blueTextStrong,
-                  fontWeight: 600,
-                  fontSize: "0.8rem",
-                  cursor: pdfBusy ? "wait" : "pointer",
-                  opacity: pdfBusy ? 0.7 : 1,
-                  transition: "all 0.15s ease",
-                  "&:hover": {
-                    bgcolor: colors.blueBgSoft,
-                  },
-                  "&:active": { opacity: 0.8 },
-                }}
-              >
-                <DownloadOutlined sx={{ fontSize: 18 }} />
-                {pdfBusy ? "Saving PDF…" : "Save as PDF"}
-              </Box>
-            </Box>
-          </Box>
         </Box>
 
         {/* ── 3. FOOTER (drag toggle left, zoom right) ── */}
