@@ -224,13 +224,19 @@ export default function PreviewChequeView({
                         id="payeeName"
                         colSpan={5}
                         data-cheque-row={1}
+                        data-cheque-anchor="last-line"
                         data-cheque-col={4}
                         style={{
                           ...plainCellSx,
                           fontWeight: 700,
                           fontSize: "0.9rem",
+                          textTransform: "uppercase",
+                          whiteSpace: "normal",
+                          overflowWrap: "anywhere",
+                          lineHeight: 1.05,
+                          verticalAlign: "bottom",
                           transform:
-                            "translate(var(--cheque-col-4-x-shift, 0px), var(--cheque-row-1-y-shift, 0px))",
+                            "translate(var(--cheque-col-4-x-shift, 0px), calc(var(--cheque-row-1-y-shift, 0px) + var(--cheque-supplier-y-shift, 0px)))",
                         }}
                         align="left"
                         initialValue={payeeName}
@@ -239,6 +245,7 @@ export default function PreviewChequeView({
                       <EditableCell
                         id="amountOverride"
                         colSpan={3}
+                        data-cheque-row={1}
                         data-cheque-col={0}
                         style={{
                           ...plainCellSx,

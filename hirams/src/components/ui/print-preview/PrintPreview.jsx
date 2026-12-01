@@ -291,8 +291,11 @@ export default function PrintPreview({
   });
   const [footerYShifts, setFooterYShifts] = useState([0, 0, 0, 0]);
   const footerYVars = {};
-  const [chequeYShifts, setChequeYShifts] = useState([0, 0, 0]);
+  const [chequeYShifts, setChequeYShifts] = useState([0, 0, 0, 0]);
   const [chequeXShifts, setChequeXShifts] = useState([0, 0]);
+  const [chequeSupplierY, setChequeSupplierY] = useState(0);
+  const chequeSupplierYRef = useRef(0);
+  chequeSupplierYRef.current = chequeSupplierY;
   const chequeYRef = useRef(chequeYShifts);
   const chequeXRef = useRef(chequeXShifts);
   chequeYRef.current = chequeYShifts;
@@ -304,6 +307,7 @@ export default function PrintPreview({
   chequeXShifts.forEach((v, i) => {
     chequeGuideVars[`--cheque-col-${i}-x-shift`] = `${v}px`;
   });
+  chequeGuideVars["--cheque-supplier-y-shift"] = `${chequeSupplierY}px`;
   [0, 1, 2, 3].forEach((i) => {
     footerYVars[`--footer-line-${i}-y-shift`] =
       `${footerYShifts[i] ?? 0}px`;
@@ -721,11 +725,56 @@ export default function PrintPreview({
     const nextY = [...yRef];
     let changed = false;
     for (let i = 0; i < chequeHPositions.length; i++) {
+      if (i === 1) {
+        // The amount is the anchor: keep its whole cell centred on the guide
+        // so wrapping the supplier never moves the amount off centre.
+        const amountEl = page.querySelector(
+          '[data-cheque-row="1"][data-cheque-col="0"]',
+        );
+        if (amountEl) {
+          const r = amountEl.getBoundingClientRect();
+          const centerPx = (r.top + r.height / 2 - pageRect.top) / scale;
+          const shift =
+            chequeHPositions[1] * MM_TO_PX - (centerPx - (yRef[1] ?? 0));
+          if (Math.abs(shift - (yRef[1] ?? 0)) > 0.5) {
+            nextY[1] = shift;
+            changed = true;
+          }
+        }
+        // The supplier gets its own extra offset so its LAST wrapped line
+        // lands on the same guide.
+        const supplierEl = page.querySelector(
+          '[data-cheque-anchor="last-line"]',
+        );
+        if (supplierEl) {
+          const r = supplierEl.getBoundingClientRect();
+          const style = window.getComputedStyle(supplierEl);
+          const lineHeightPx =
+            parseFloat(style.lineHeight) ||
+            (parseFloat(style.fontSize) || 16) * 1.2;
+          const lastLineCenter =
+            (r.bottom - lineHeightPx / 2 - pageRect.top) / scale;
+          // lastLineCenter already includes the currently applied shared shift
+          // and supplier offset — remove both before solving for the new one.
+          const extra =
+            chequeHPositions[1] * MM_TO_PX -
+            lastLineCenter +
+            (yRef[1] ?? 0) +
+            chequeSupplierYRef.current -
+            (nextY[1] ?? yRef[1] ?? 0);
+          if (Math.abs(extra - chequeSupplierYRef.current) > 0.5) {
+            chequeSupplierYRef.current = extra;
+            setChequeSupplierY(extra);
+          }
+        }
+        continue;
+      }
+
       const el = page.querySelector(`[data-cheque-row="${i}"]`);
       if (!el) continue;
       const rect = el.getBoundingClientRect();
-      const centerPx = (rect.top + rect.height / 2 - pageRect.top) / scale;
-      const baseCenterPx = centerPx - (yRef[i] ?? 0);
+      const measuredPx = (rect.top + rect.height / 2 - pageRect.top) / scale;
+      const baseCenterPx = measuredPx - (yRef[i] ?? 0);
       const shift = chequeHPositions[i] * MM_TO_PX - baseCenterPx;
       if (Math.abs(shift - (yRef[i] ?? 0)) > 0.5) {
         nextY[i] = shift;
@@ -773,6 +822,7 @@ export default function PrintPreview({
     scale,
     chequeHPositions,
     chequeVPositions,
+    editableValues,
   ]);
 
   // In band mode the break points are measured item boundaries; elsewhere the
