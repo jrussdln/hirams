@@ -23,17 +23,31 @@ export const NO_TYPE_CODE = "N";
 // ── LOCAL STORAGE CACHE ──────────────────────────────────────────────
 // The cached copy is SLIM: a JEV row carries its entries array AND its
 // voucher relations, which is far too heavy for the 5MB store. Only
-// `entries` is dropped — replaced by the precomputed debit total the list
+// `entries` is dropped — replaced by the precomputed Amount the list
 // actually displays. /jev-update fetches the full record itself.
 const JEV_CACHE_KEY = "jevs_cache";
-const slimRows = (rows) =>
+
+// Amount shown in the JEV list. For Delivered / CSI journals it is the
+// LARGEST single debit (one account's amount), not the sum of all debits:
+// a delivered JEV books one debit per delivery line, so debits of 50 and
+// 60 must read 60 (not 110) in the Amount column. Every other type keeps
+// the gross debit total. Credits are ignored (debits are stored positive).
+const computeJevAmount = (entries, deliveredKey, linkType) => {
+  const debits = (entries || [])
+    .map((e) => (Number(e.dAmount) > 0 ? Number(e.dAmount) : 0));
+  if (!debits.length) return 0;
+  const isDelivered =
+    !!deliveredKey && String(linkType ?? "") === String(deliveredKey);
+  return isDelivered
+    ? Math.max(...debits)
+    : debits.reduce((sum, v) => sum + v, 0);
+};
+
+const slimRows = (rows, deliveredKey) =>
   (rows || []).map(({ entries, ...rest }) => ({
     ...rest,
     dEntriesTotal: entries
-      ? entries.reduce(
-          (sum, e) => sum + (Number(e.dAmount) > 0 ? Number(e.dAmount) : 0),
-          0,
-        )
+      ? computeJevAmount(entries, deliveredKey, rest.cJEVLinkType)
       : Number(rest.dEntriesTotal) || 0,
   }));
 
@@ -153,13 +167,13 @@ export default function useJournalEntryVoucher() {
       const res = await JevAPI.getAll();
       const data = Array.isArray(res) ? res : res?.data || [];
       setJevs(data);
-      setItem(JEV_CACHE_KEY, slimRows(data));
+      setItem(JEV_CACHE_KEY, slimRows(data, jevDeliveredItemsKey));
     } catch (err) {
       console.error("Failed to fetch JEVs:", err);
     } finally {
       if (!silent) setItemsLoading(false);
     }
-  }, []);
+  }, [jevDeliveredItemsKey]);
 
   // Initial load — cache hit → silent refresh (no skeleton);
   // miss → visible load. Runs exactly once per visit.
@@ -187,7 +201,7 @@ export default function useJournalEntryVoucher() {
       if (id) {
         setJevs((prev) => {
           const next = prev.filter((j) => String(j.nJEVId) !== String(id));
-          setItem(JEV_CACHE_KEY, slimRows(next));
+          setItem(JEV_CACHE_KEY, slimRows(next, jevDeliveredItemsKey));
           return next;
         });
       } else refresh();
@@ -198,7 +212,7 @@ export default function useJournalEntryVoucher() {
       window.removeEventListener("jev_data_updated", refresh);
       window.removeEventListener("jev_data_deleted", onDeleted);
     };
-  }, [fetchJevs]);
+  }, [fetchJevs, jevDeliveredItemsKey]);
 
   // ── Selected type — follow the sidebar ───────────────────────────────
   useEffect(() => {
@@ -321,15 +335,13 @@ export default function useJournalEntryVoucher() {
     () =>
       filteredJevs.map((j) => {
         const entries = j.entries ?? [];
-        // Debits are stored positive and credits negative (they net to 0),
-        // so the JEV's gross total is the sum of the positive side. A row
-        // seeded from the slim cache carries no entries — its total was
-        // precomputed at fetch time (dEntriesTotal).
+        // Amount shown in the list. Delivered / CSI rows show the LARGEST
+        // single debit (one account's amount), not the sum of all debits —
+        // debits of 50 and 60 read 60, not 110. Every other type keeps the
+        // gross debit total. A row seeded from the slim cache carries no
+        // entries — its Amount was precomputed at fetch time (dEntriesTotal).
         const total = entries.length
-          ? entries.reduce(
-              (sum, e) => sum + (Number(e.dAmount) > 0 ? Number(e.dAmount) : 0),
-              0,
-            )
+          ? computeJevAmount(entries, jevDeliveredItemsKey, j.cJEVLinkType)
           : Number(j.dEntriesTotal) || 0;
 
         return {
@@ -368,7 +380,7 @@ export default function useJournalEntryVoucher() {
           strDeleteBlockReason: j.strDeleteBlockReason ?? "",
         };
       }),
-    [filteredJevs, jev_status],
+    [filteredJevs, jev_status, jevDeliveredItemsKey],
   );
 
   // ── Viewer — every open lands on the journal's own page ──────────────
@@ -536,11 +548,11 @@ export default function useJournalEntryVoucher() {
     if (!entityToDelete?.data) return;
     setJevs((prev) => {
       const next = prev.filter((j) => j.nJEVId !== entityToDelete.data.id);
-      setItem(JEV_CACHE_KEY, slimRows(next));
+      setItem(JEV_CACHE_KEY, slimRows(next, jevDeliveredItemsKey));
       return next;
     });
     window.dispatchEvent(new CustomEvent("jev_data_deleted"));
-  }, [entityToDelete]);
+  }, [entityToDelete, jevDeliveredItemsKey]);
 
   // "Voucher · Petty Cash · Sep 15, 2026" — removed with the viewer modal;
   // /jev-update titles itself.

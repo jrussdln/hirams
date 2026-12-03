@@ -4,13 +4,17 @@ import PageLayout from "../../../components/layouts/page/content-page";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import icons from "../../../utils/style/iconFormatStyles";
 import { showSwal, withSpinner } from "../../../utils/helpers/swal.jsx";
-import { LEDGER_CONFIRM_STYLES } from "../../../utils/style/sharedConfirmStyles.jsx";
+import {
+  LEDGER_CONFIRM_STYLES,
+  JEV_CONFIRM_STYLES,
+} from "../../../utils/style/sharedConfirmStyles.jsx";
 import { exportLedgerXlsx } from "./utils/exportLedgerXlsx.js";
 import LedgerConfirmModal from "./modal/LedgerConfirmModal.jsx";
 import JournalAccountPanel from "./components/JournalAccountPanel";
 import LedgerPanel from "./components/LedgerPanel";
 import LedgerFilterModal from "./modal/LedgerFilterModal";
 import JEVUpdatePanel from "../journal-entry-voucher/components/JEVUpdatePanel.jsx";
+import JEVConfirmationModal from "../journal-entry-voucher/modal/JEVConfirmationModal.jsx";
 import useJEVUpdate from "../journal-entry-voucher/sub-pages/jev-update/useJEVUpdate.js";
 
 /* ─── View ──────────────────────────────────────────────────────────── */
@@ -99,9 +103,20 @@ export default function JournalAccountsView({
     dismissBalanceMsg,
     willDemoteOnLeave,
     demoteIfUnbalanced,
+    // Finalize / Undo Finalize — the same gates the /jev-update page uses.
+    canFinalize,
     isPendingJev,
+    isPendingClearanceJev,
+    isActiveJev,
+    isFinalizableStatus,
+    isCollectionLinkType,
     jevHasTitle,
     finalizingJev,
+    finalizeChoiceOpen,
+    setFinalizeChoiceOpen,
+    draftStatus,
+    activeStatus,
+    pendingClearanceStatus,
     toggleJevFinalize,
   } = useJEVUpdate({ jevId: jevUpdateId });
 
@@ -153,10 +168,12 @@ export default function JournalAccountsView({
     />
   ) : null;
 
-  // ── Footer right — Finalize on the embedded JEV ──────────────────────
-  // Same gates the /jev-update page uses: a title + square From/To sides
-  // before a Pending journal may leave it. NO Undo Finalize here — once
-  // the journal left Pending it is done from this screen's point of view.
+  // ── Footer right — Finalize / Undo Finalize on the embedded JEV ───────
+  // Mirrors the /jev-update page exactly: a title + square From/To sides
+  // before a Draft journal may be finalized; Undo Finalize on a journal
+  // that is already finalized (Pending Clearance or Active). A Cancelled
+  // journal gets no buttons — changing it would resurrect it. Collection
+  // JEVs choose Pending Clearance or Cleared through the same confirm modal.
   // Export lives on the ledger's selected-account row (the panel's
   // icon-only button), not in the footer — it asks through the page's
   // styled confirm modal (LedgerConfirmModal + LEDGER_CONFIRM_STYLES).
@@ -196,7 +213,12 @@ export default function JournalAccountsView({
   ]);
 
   const footerRActions = (() => {
-    if (!showJevUpdate || !jevUpdate || !jevUpdateCanManage || !isPendingJev)
+    if (
+      !showJevUpdate ||
+      !jevUpdate ||
+      !canFinalize ||
+      !isFinalizableStatus
+    )
       return null;
 
     const finalizeNeeds = balance.loading
@@ -205,26 +227,83 @@ export default function JournalAccountsView({
         ? "Title is not yet added."
         : !balance.balanced
           ? balance.message || "JEV totals must be equal before finalizing"
-          : "Finalize this JEV";
+          : isCollectionLinkType
+            ? "Choose Pending Clearance or Cleared"
+            : "Finalize this JEV";
 
-    return (
+    const finalizeBlocked =
+      finalizingJev || balance.loading || !jevHasTitle || !balance.balanced;
+
+    const finalizeButton = (
       <Tooltip title={finalizeNeeds} arrow>
         <span>
           <BaseButton
             label={finalizingJev ? "Finalizing…" : "Finalize"}
             icon={icons.finalize}
-            onClick={toggleJevFinalize}
+            onClick={() => {
+              if (isCollectionLinkType) {
+                setFinalizeChoiceOpen(true);
+              } else {
+                toggleJevFinalize(activeStatus);
+              }
+            }}
             actionColor="approve"
-            disabled={
-              finalizingJev ||
-              balance.loading ||
-              !jevHasTitle ||
-              !balance.balanced
-            }
+            disabled={finalizeBlocked}
           />
         </span>
       </Tooltip>
     );
+
+    const markClearedButton = (
+      <Tooltip
+        title={
+          balance.loading
+            ? "Checking JEV balance…"
+            : !balance.balanced
+              ? balance.message || "JEV totals must be equal before clearing"
+              : "Mark this JEV as Cleared (Active)"
+        }
+        arrow
+      >
+        <span>
+          <BaseButton
+            label={finalizingJev ? "Updating…" : "Mark Cleared"}
+            icon={icons.check}
+            onClick={() => toggleJevFinalize(activeStatus)}
+            actionColor="submit"
+            disabled={finalizeBlocked}
+          />
+        </span>
+      </Tooltip>
+    );
+
+    const undoButton = (
+      <Tooltip title="Undo Finalize this JEV" arrow>
+        <span>
+          <BaseButton
+            label={finalizingJev ? "Updating…" : "Undo Finalize"}
+            icon={icons.revert}
+            onClick={() => toggleJevFinalize(draftStatus)}
+            actionColor="delete"
+            disabled={finalizingJev}
+          />
+        </span>
+      </Tooltip>
+    );
+
+    // Pending Clearance is already finalized: undo or mark Cleared.
+    // Active only needs the undo. Draft starts the flow.
+    if (isPendingClearanceJev) {
+      return (
+        <>
+          {undoButton}
+          {markClearedButton}
+        </>
+      );
+    }
+    if (isActiveJev) return undoButton;
+    if (isPendingJev) return finalizeButton;
+    return null;
   })();
 
   return (
@@ -263,6 +342,27 @@ export default function JournalAccountsView({
           handleExportLedger();
         }}
         onClose={() => setExportConfirmOpen(false)}
+      />
+
+      {/* Collection finalize choice — Pending Clearance (R) or Cleared (A).
+          Same modal the /jev-update page uses, so either route finalizes a
+          collection the same way. */}
+      <JEVConfirmationModal
+        open={finalizeChoiceOpen}
+        style={JEV_CONFIRM_STYLES.finalize_collection_choice}
+        badge={jevUpdate?.strJEVNumber}
+        loading={finalizingJev}
+        onConfirm={() => {
+          setFinalizeChoiceOpen(false);
+          toggleJevFinalize(activeStatus);
+        }}
+        onSecondary={() => {
+          setFinalizeChoiceOpen(false);
+          toggleJevFinalize(pendingClearanceStatus);
+        }}
+        onClose={() => {
+          if (!finalizingJev) setFinalizeChoiceOpen(false);
+        }}
       />
 
       {showJevUpdate ? (

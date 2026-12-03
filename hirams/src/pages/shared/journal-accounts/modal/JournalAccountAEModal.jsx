@@ -25,9 +25,11 @@ import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 const LINK_TYPES = ["C", "S"]; // Client / Supplier accounts can be linked to a record
-// Account name filled in when a client / supplier is picked
-const buildLinkedName = (r) =>
-  `Receivables from ${r.strNickName || r.strName}`.slice(0, 50);
+// Account name filled in when a client / supplier is picked. The leading
+// word is supplied by the selected parent account (its own first word);
+// "Receivables" is only the fallback when there is no parent chosen.
+const buildLinkedName = (r, prefix = "Receivables") =>
+  `${prefix} from ${r.strNickName || r.strName}`.slice(0, 50);
 const listColors = (c) => ({
   border: c.slate.border,
   headerBg: c.slate.itemHeaderBg ?? c.slate.mutedBg,
@@ -405,6 +407,34 @@ function JournalAccountAEModal({ open, onClose, initialData = null, onSaved }) {
     initialData?.id,
   ]);
 
+  // Defensive: hide records already linked to ANOTHER account under the same
+  // parent (the API filters these too — this keeps the list correct even if a
+  // cached / stale response slips through). The account's own record stays
+  // visible so it can be kept when editing.
+  const visibleRecords = useMemo(() => {
+    const parent = formData.nParentAccountId;
+    const type = formData.cAccountType;
+    const ownId = initialData?.id;
+    const linkedIds = new Set(
+      allAccounts
+        .filter(
+          (a) =>
+            a.cAccountType === type &&
+            a.nRecordId &&
+            String(a.nParentAccountId ?? "") === String(parent ?? "") &&
+            String(a.nJournalAccountId) !== String(ownId ?? ""),
+        )
+        .map((a) => String(a.nRecordId)),
+    );
+    return records.filter((r) => !linkedIds.has(String(r.nRecordId)));
+  }, [
+    records,
+    allAccounts,
+    formData.cAccountType,
+    formData.nParentAccountId,
+    initialData?.id,
+  ]);
+
   // NOTE: all hooks above this line — early return must come after every hook.
   if (!open) return null;
 
@@ -443,12 +473,25 @@ function JournalAccountAEModal({ open, onClose, initialData = null, onSaved }) {
     const { name, checked } = e.target;
     setFormData((prev) => ({ ...prev, [name]: checked }));
   };
+  // Leading word of a linked account's name = the FIRST WORD of the selected
+  // parent account's name (e.g. "Receivables" from "Receivables from Clients"
+  // → "Receivables from BFP - MiMaRoPa"). Falls back to "Receivables" when no
+  // parent is chosen or the parent has no name yet.
+  const linkedNamePrefix = (() => {
+    const parent = allAccounts.find(
+      (a) => String(a.nJournalAccountId) === String(formData.nParentAccountId),
+    );
+    return (
+      (parent?.strAccountName ?? "").trim().split(/\s+/)[0] || "Receivables"
+    );
+  })();
+
   // Picking a client / supplier links it and fills the account name
   const handlePickRecord = (record) => {
     setFormData((prev) => ({
       ...prev,
       nRecordId: record.nRecordId,
-      accountName: buildLinkedName(record),
+      accountName: buildLinkedName(record, linkedNamePrefix),
     }));
     setErrors((prev) => ({ ...prev, accountName: "" }));
   };
@@ -605,7 +648,7 @@ function JournalAccountAEModal({ open, onClose, initialData = null, onSaved }) {
           <RecordLinkList
             key={formData.cAccountType}
             type={formData.cAccountType}
-            records={records}
+            records={visibleRecords}
             loading={recordsLoading}
             selectedId={formData.nRecordId}
             onPick={handlePickRecord}

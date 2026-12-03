@@ -185,6 +185,10 @@ class JournalAccountService
                 $q->where('cStatus', $active);
                 if ($own) $q->orWhere('nClientId', $own);
             })
+                // Exclude clients already linked to another account under
+                // this same parent (the current account's own record stays
+                // in $own, which is never in $linkedIds).
+                ->when($linkedIds->isNotEmpty(), fn($q) => $q->whereNotIn('nClientId', $linkedIds->all()))
                 ->orderBy('strClientName')
                 ->get()
                 ->map(fn($c) => [
@@ -199,6 +203,9 @@ class JournalAccountService
                 $q->where('cStatus', $active);
                 if ($own) $q->orWhere('nSupplierId', $own);
             })
+                // Same rule for suppliers — hide ones already linked under
+                // this parent while keeping the account's own record.
+                ->when($linkedIds->isNotEmpty(), fn($q) => $q->whereNotIn('nSupplierId', $linkedIds->all()))
                 ->orderBy('strSupplierName')
                 ->get()
                 ->map(fn($s) => [
