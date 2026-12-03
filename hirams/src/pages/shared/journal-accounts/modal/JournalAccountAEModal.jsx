@@ -381,6 +381,7 @@ function JournalAccountAEModal({ open, onClose, initialData = null, onSaved }) {
     JournalAccountAPI.getUnlinkedRecords(
       type,
       isEditMode ? initialData.id : null,
+      formData.nParentAccountId,
     )
       .then((res) => {
         if (cancelled) return;
@@ -396,7 +397,13 @@ function JournalAccountAEModal({ open, onClose, initialData = null, onSaved }) {
     return () => {
       cancelled = true;
     };
-  }, [open, formData.cAccountType, isEditMode, initialData?.id]);
+  }, [
+    open,
+    formData.cAccountType,
+    formData.nParentAccountId,
+    isEditMode,
+    initialData?.id,
+  ]);
 
   // NOTE: all hooks above this line — early return must come after every hook.
   if (!open) return null;

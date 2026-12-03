@@ -49,6 +49,7 @@ export default function InventoryView({
   jevPendingCount,
   groupHasJev,
   pendingJevs,
+  groupJevs,
   canFinalizeJevs,
   jevBalanceMessage,
   jevBalanceLoading,
@@ -420,7 +421,11 @@ export default function InventoryView({
           fetchItems={fetchItems}
           inventoryReceivedLabel={inventoryReceivedLabel}
           inventoryDeliveredLabel={inventoryDeliveredLabel}
-          jevList={pendingJevs}
+          // Show the group's journals whatever their status. A finalized
+          // one still belongs here (read-only) — otherwise a group that
+          // already has an Active JEV reads "No JEV Entries" with no Create
+          // button and no way to see the journal it has.
+          jevList={groupJevs}
           jevBalances={jevBalances}
           jev_types={jev_types}
           jev_status={jev_status}

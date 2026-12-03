@@ -232,11 +232,11 @@ export const VALIDATION_RULES = {
       message: "Client is required",
     },
     strOfficeName: {
-      required: true,
+      required: false,
       message: "Office is required",
     },
     strOfficeNickName: {
-      required: true,
+      required: false,
       message: "Office Nickname is required",
     },
 

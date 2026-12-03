@@ -13,9 +13,19 @@ export const JournalAccountAPI = {
     api.get(`journal-accounts?excludeDescendantsOf=${id}`),
   create: (payload) => api.post("journal-accounts", payload),
   update: (id, payload) => api.put(`journal-accounts/${id}`, payload),
-  getUnlinkedRecords: (type, includeAccountId = null) =>
+  getUnlinkedRecords: (
+    type,
+    includeAccountId = null,
+    nParentAccountId = null,
+  ) =>
     api.get("journal-accounts/unlinked-records", {
-      params: { type, ...(includeAccountId ? { includeAccountId } : {}) },
+      params: {
+        type,
+        ...(includeAccountId ? { includeAccountId } : {}),
+        ...(nParentAccountId != null && nParentAccountId !== ""
+          ? { nParentAccountId }
+          : {}),
+      },
     }),
   // getAvailableSuppliersForImport: (accountId) =>
   //   api.get(`journal-accounts/${accountId}/available-suppliers-for-import`),

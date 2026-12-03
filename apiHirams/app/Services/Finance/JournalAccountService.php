@@ -156,8 +156,21 @@ class JournalAccountService
      * Clients (C) or suppliers (S) not yet linked to a journal account.
      * includeAccountId keeps that account's own current record in the list (edit mode).
      */
-    public function unlinkedRecords($type, $accountId)
+    public function unlinkedRecords($type, $accountId, $parentAccountId = null)
     {
+        // records linked by OTHER accounts under the SAME parent
+        $linkedIds = JournalAccount::where('cAccountType', $type)
+            ->whereNotNull('nRecordId')
+            ->when($accountId, fn($q) => $q->where('nJournalAccountId', '!=', $accountId))
+            ->where(function ($q) use ($parentAccountId) {
+                if ($parentAccountId) {
+                    $q->where('nParentAccountId', $parentAccountId);
+                } else {
+                    $q->whereNull('nParentAccountId');
+                }
+            })
+            ->pluck('nRecordId');
+
         // the record this account already uses (so it stays selectable even if inactive)
         $own = $accountId
             ? JournalAccount::where('nJournalAccountId', $accountId)

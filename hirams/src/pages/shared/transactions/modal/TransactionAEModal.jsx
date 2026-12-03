@@ -400,7 +400,7 @@ function TransactionAEModal({
         ? [
             { label: "Title", name: "strTitle", xs: 12 },
             {
-              // The transacting office — required. Its nickname rides
+              // The transacting office — optional. Its nickname rides
               // along in the list's Client cell as "clientNick (OfficeNick)".
               label: "Office",
               name: "strOfficeName",

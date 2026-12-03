@@ -88,6 +88,10 @@ export default function JEVUpdatePanel({
   openVoucher,
   openTransactionForPurchase,
   openInventoryRowTransaction,
+  // A host that already shows this journal in place (the Journal Accounts
+  // ledger drill-down) turns off the header's link so clicking the number
+  // cannot leave the page.
+  jevLinkable = true,
 }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";

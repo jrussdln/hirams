@@ -13,7 +13,7 @@ import BaseButton from "../../../../components/ui/form/BaseButton";
 import FormControlFilter from "../../../../components/ui/form/FormControlFilter";
 import JevViewPanel from "../../journal-entry-voucher/components/JEVViewPanel.jsx";
 import ItemsTable from "./ItemsTable.jsx";
-import { itemTotal } from "../itemRows.js";
+import { groupAddOns, itemTotal } from "../itemRows.js";
 import useSellingPrices from "../useSellingPrices.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
@@ -373,7 +373,7 @@ export default function PendingInventory({
         ? "strSupplierNickName"
         : "strClientNickName";
     const company = groupView.company ?? "—";
-    return tableRows.filter(
+    const scoped = tableRows.filter(
       (r) =>
         // Direction first: a delivered (client) group must not show the
         // received batches that merely share the same client nickname.
@@ -383,6 +383,9 @@ export default function PendingInventory({
         (r.nJEVId != null ? "with-jev" : "no-jev") ===
           (groupView.jevBucket ?? "with-jev"),
     );
+    // Same grouping the Received Purchases / Delivered JEV pages use:
+    // add-on lines nest under their main item instead of listing as rows.
+    return groupAddOns(scoped);
   }, [groupView, tableRows]);
 
   const groupListTotal = groupListRows.reduce(
@@ -608,6 +611,11 @@ export default function PendingInventory({
                     jev_types={jev_types}
                     jev_status={jev_status}
                     jevPendingKey={jevPendingKey}
+                    // A finalized / cancelled journal is shown for reading
+                    // only — no entry CRUD, no title edit.
+                    readOnly={
+                      String(j.cStatus ?? "") !== String(jevPendingKey || "P")
+                    }
                     isManagement={isManagement}
                     isFinanceOfficer={isFinanceOfficer}
                     canEditEntries={canManageJevEntries || undefined}

@@ -14,8 +14,8 @@ import {
   itemTotal,
   hasDeliveredRows,
   isDeliveredRow,
+  purchaseOptionOf,
   rowTransactionItemId,
-  rowTransactionId,
 } from "../itemRows.js";
 import PickableValue from "../../../../components/ui/form/AmountPick.jsx";
 // ─────────────────────────────────────────────────────────────────────
@@ -545,6 +545,18 @@ export default function ItemsTable({
   // Total bar stay, so a folded table still says what it holds.
   const [open, setOpen] = useState(true);
 
+  // Each item's ADD-ONS group folds independently. The label row is the
+  // toggle, so it stays visible while its add-on rows come and go.
+  const [collapsedGroups, setCollapsedGroups] = useState(() => new Set());
+  const toggleAddOns = (key) =>
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+
   // WHICH SIDE is this table about? A batch on its way OUT belongs to the
   // client, one on its way IN to the supplier — and a host that KNOWS its
   // side says so; otherwise the rows themselves decide (majority wins).
@@ -560,8 +572,9 @@ export default function ItemsTable({
   // What the header card shows: the TRANSACTION code(s) on top — both
   // sides alike (on the way IN the batch was bought for that client's
   // transaction; on the way OUT it left on it), unique per table and
-  // never a link. The PO code the rows were bought on lives on the item
-  // ROWS now, where it is also the link into Item Purchasing.
+  // never a link. More than one code means this batch spans several
+  // transactions: the code line is replaced by one section per code
+  // below, so the top line would only repeat what the sections say.
   const headerCodes = useMemo(() => {
     return [
       ...new Set(
@@ -569,6 +582,29 @@ export default function ItemsTable({
       ),
     ].map((label) => ({ label, poId: null }));
   }, [rows]);
+
+  const groupByTransaction = headerCodes.length > 1;
+
+  // Sections preserve first-seen order and the row's original index, so
+  // the "#" column still numbers the whole table continuously.
+  const sections = useMemo(() => {
+    if (!groupByTransaction) {
+      return [{ code: null, items: rows.map((row, idx) => ({ row, idx })) }];
+    }
+    const byCode = new Map();
+    rows.forEach((row, idx) => {
+      const code = row.strTransactionCode || "—";
+      if (!byCode.has(code)) {
+        byCode.set(code, { code, title: row.strTransactionTitle || "", items: [] });
+      }
+      // A later row in the same transaction may carry the title when the
+      // first one does not.
+      const group = byCode.get(code);
+      if (!group.title && row.strTransactionTitle) group.title = row.strTransactionTitle;
+      group.items.push({ row, idx });
+    });
+    return [...byCode.values()];
+  }, [rows, groupByTransaction]);
 
   const headerName = useMemo(() => {
     const field = clientSide ? "strClientNickName" : "strSupplierNickName";
@@ -580,6 +616,8 @@ export default function ItemsTable({
     if (!showSelling) return null;
     let known = false;
     const sum = rows.reduce((acc, row) => {
+      // Add-ons carry no selling price of their own, so only the main
+      // item rows contribute to Total Selling Price.
       const value = rowSellingTotal(row, sellingPrices);
       if (value !== undefined) known = true;
       return acc + Number(value ?? 0);
@@ -669,7 +707,8 @@ export default function ItemsTable({
       {showHeader && (
         <ItemsHeaderCard
           colors={colors}
-          codes={headerCodes}
+          // With several transactions the codes live in their own sections.
+          codes={groupByTransaction ? [] : headerCodes}
           name={headerName}
           open={open}
           onToggle={() => setOpen((v) => !v)}
@@ -746,47 +785,19 @@ export default function ItemsTable({
             )}
           </Box>
 
-          {rows.map((row, idx) => {
-            const isLast = idx === rows.length - 1;
+          {sections.map((section) => {
             return (
-              <Box
-                key={row.id ?? `item-${idx}`}
-                onClick={interactive ? () => onRowClick(row) : undefined}
-                sx={{
-                  px: 2,
-                  py: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 1,
-                  justifyContent: "space-between",
-                  flexWrap: { xs: "wrap", sm: "nowrap" },
-                  borderBottom: isLast
-                    ? "none"
-                    : `0.5px solid ${colors.divider}`,
-                  cursor: interactive ? "pointer" : "default",
-                  "&:hover": interactive
-                    ? { background: colors.hover }
-                    : undefined,
-                }}
-              >
-                {/* LEFT: the numbering + brand/model + date */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    flex: { sm: 1 },
-                    minWidth: { xs: 180, sm: 0 },
-                  }}
-                >
-                  {/* The numbering — its own narrow column, centred on the
-                    row (same as the Purchase Items table). */}
+              <Fragment key={section.code ?? "all"}>
+                {section.code != null && (
                   <Box
                     sx={{
-                      width: 20,
-                      flexShrink: 0,
-                      textAlign: "center",
-                      alignSelf: "center",
+                      px: 2,
+                      py: 0.75,
+                      display: "flex",
+                      alignItems: "center",
+                      minWidth: 0,
+                      background: colors.itemHeaderBg,
+                      borderBottom: `0.5px solid ${colors.divider}`,
                     }}
                   >
                     <Typography
@@ -794,147 +805,235 @@ export default function ItemsTable({
                         fontSize: "0.55rem",
                         fontWeight: 700,
                         color: colors.gray.textSecondary,
+                        textTransform: "uppercase",
+                        letterSpacing: "0.03em",
                         lineHeight: 1,
-                      }}
-                    >
-                      {idx + 1}
-                    </Typography>
-                  </Box>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    {/* Every row paints its own PO — the batch's PO number
-                      the header card no longer carries (it shows the
-                      transaction codes now). It stays a LINK: it opens
-                      that PO in Item Purchasing. */}
-                    {/* The ADD-ONS badge rides on the PO code line so an
-                        add-on line is identifiable in every inventory tab,
-                        including the Pending JEV drill-down. */}
-                    {(row.strPurchaseOrderNo &&
-                      row.strPurchaseOrderNo !== "—") ||
-                    row.isAddOn ? (
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 0.5,
-                          minWidth: 0,
-                        }}
-                      >
-                        {row.strPurchaseOrderNo &&
-                          row.strPurchaseOrderNo !== "—" && (
-                            <Typography
-                              component="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openPurchaseOrder(row.nPurchaseOrderId);
-                              }}
-                              title={
-                                poNavigable && row.nPurchaseOrderId
-                                  ? "Open this PO in Item Purchasing"
-                                  : undefined
-                              }
-                              sx={{
-                                // Block + fit-content: hugs the text like an
-                                // inline-block would, but without the
-                                // anonymous line-box strut (the row
-                                // container's inherited ~1rem/1.43 line) that
-                                // used to open up a big gap under the code.
-                                display: "block",
-                                width: "fit-content",
-                                maxWidth: "100%",
-                                textAlign: "left",
-                                p: 0,
-                                border: "none",
-                                background: "transparent",
-                                fontSize: "0.55rem",
-                                fontWeight: 700,
-                                color:
-                                  poNavigable && row.nPurchaseOrderId
-                                    ? colors.blue.text
-                                    : colors.gray.textSecondary,
-                                textTransform: "uppercase",
-                                lineHeight: 1,
-                                whiteSpace: "nowrap",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                cursor:
-                                  poNavigable && row.nPurchaseOrderId
-                                    ? "pointer"
-                                    : "default",
-                                "&:hover":
-                                  poNavigable && row.nPurchaseOrderId
-                                    ? { textDecoration: "underline" }
-                                    : undefined,
-                              }}
-                            >
-                              {row.strPurchaseOrderNo}
-                            </Typography>
-                          )}
-                        {row.isAddOn && (
-                          <Box
-                            component="span"
-                            sx={{
-                              flexShrink: 0,
-                              px: 0.45,
-                              py: 0.05,
-                              borderRadius: "4px",
-                              fontSize: "0.5rem",
-                              fontWeight: 700,
-                              lineHeight: 1.2,
-                              whiteSpace: "nowrap",
-                              color: colors.green.text,
-                              background: colors.green.bg,
-                              border: `0.5px solid ${colors.green.border ?? colors.green.text}`,
-                            }}
-                          >
-                            ADD-ONS
-                          </Box>
-                        )}
-                      </Box>
-                    ) : null}
-                    <Typography
-                      onClick={
-                        onBrandClick ? () => onBrandClick(row) : undefined
-                      }
-                      title={
-                        onBrandClick
-                          ? "Open this transaction for purchase"
-                          : undefined
-                      }
-                      sx={{
-                        fontSize: "0.78rem",
-                        fontWeight: 600,
-                        // A link looks like a link.
-                        color: onBrandClick
-                          ? colors.blue.text
-                          : colors.gray.textPrimary,
-                        lineHeight: 1,
-                        // Same spacing as the header card: the gap between
-                        // the code line and the big text lives on the BIG
-                        // text (mirrors the transaction-code → client gap).
-                        mt: 0.15,
+                        minWidth: 0,
                         whiteSpace: "nowrap",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
-                        cursor: onBrandClick ? "pointer" : "default",
-                        ...(onBrandClick && {
-                          "&:hover": { textDecoration: "underline" },
-                        }),
                       }}
                     >
-                      {row.strBrandModel}
+                      {section.code}
+                      {section.title ? ` - ${section.title}` : ""}
                     </Typography>
-                    {/* The ITEM NAME the batch was bought as — uppercase,
-                      between the brand · model and the date. Only hosts
-                      that ask for it paint it (showItemName). */}
-                    {showItemName && row.strItemName && (
+                  </Box>
+                )}
+                {section.items.map(({ row, idx }) => {
+                    const isLast = idx === rows.length - 1;
+                    const hasAddOns = row.addOns?.length > 0;
+                    const groupKey = row.id ?? `item-${idx}`;
+                    const addOnsCollapsed = collapsedGroups.has(groupKey);
+                    // itemTotal already includes the row's add-ons.
+                    const combinedRowTotal = itemTotal(row);
+
+            const rowSxProps = {
+              px: 2,
+              py: 1,
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              justifyContent: "space-between",
+              flexWrap: { xs: "wrap", sm: "nowrap" },
+              cursor: interactive ? "pointer" : "default",
+              "&:hover": interactive ? { background: colors.hover } : undefined,
+            };
+
+            return (
+              <Fragment key={row.id ?? `item-${idx}`}>
+                <Box
+                  onClick={interactive ? () => onRowClick(row) : undefined}
+                  sx={{
+                    ...rowSxProps,
+                    // An item that carries add-ons is separated from its
+                    // group by the divider below — not by a rule under the
+                    // ADD-ONS label, which now lives with the add-on rows.
+                    borderBottom: hasAddOns
+                      ? "none"
+                      : `0.5px solid ${colors.divider}`,
+                  }}
+                >
+                  {/* LEFT: the numbering + brand/model + date */}
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      flex: { sm: 1 },
+                      minWidth: { xs: 180, sm: 0 },
+                    }}
+                  >
+                    {/* The numbering — its own narrow column, centred on the
+                    row (same as the Purchase Items table). */}
+                    <Box
+                      sx={{
+                        width: 20,
+                        flexShrink: 0,
+                        textAlign: "center",
+                        alignSelf: "center",
+                      }}
+                    >
                       <Typography
-                        title={row.strItemName}
                         sx={{
                           fontSize: "0.55rem",
-                          fontWeight: 600,
+                          fontWeight: 700,
                           color: colors.gray.textSecondary,
+                          lineHeight: 1,
+                        }}
+                      >
+                        {idx + 1}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      {/* Every row paints its own PO — the batch's PO number
+                      the header card no longer carries (it shows the
+                      transaction codes now). It stays a LINK: it opens
+                      that PO in Item Purchasing. */}
+                      {/* The ADD-ONS badge rides on the PO code line so an
+                        add-on line is identifiable in every inventory tab,
+                        including the Pending JEV drill-down. */}
+                      {(row.strPurchaseOrderNo &&
+                        row.strPurchaseOrderNo !== "—") ||
+                      row.isAddOn ? (
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 0.5,
+                            minWidth: 0,
+                          }}
+                        >
+                          {row.strPurchaseOrderNo &&
+                            row.strPurchaseOrderNo !== "—" && (
+                              <Typography
+                                component="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openPurchaseOrder(row.nPurchaseOrderId);
+                                }}
+                                title={
+                                  poNavigable && row.nPurchaseOrderId
+                                    ? "Open this PO in Item Purchasing"
+                                    : undefined
+                                }
+                                sx={{
+                                  // Block + fit-content: hugs the text like an
+                                  // inline-block would, but without the
+                                  // anonymous line-box strut (the row
+                                  // container's inherited ~1rem/1.43 line) that
+                                  // used to open up a big gap under the code.
+                                  display: "block",
+                                  width: "fit-content",
+                                  maxWidth: "100%",
+                                  textAlign: "left",
+                                  p: 0,
+                                  border: "none",
+                                  background: "transparent",
+                                  fontSize: "0.55rem",
+                                  fontWeight: 700,
+                                  color:
+                                    poNavigable && row.nPurchaseOrderId
+                                      ? colors.blue.text
+                                      : colors.gray.textSecondary,
+                                  textTransform: "uppercase",
+                                  lineHeight: 1,
+                                  whiteSpace: "nowrap",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  cursor:
+                                    poNavigable && row.nPurchaseOrderId
+                                      ? "pointer"
+                                      : "default",
+                                  "&:hover":
+                                    poNavigable && row.nPurchaseOrderId
+                                      ? { textDecoration: "underline" }
+                                      : undefined,
+                                }}
+                              >
+                                {row.strPurchaseOrderNo}
+                              </Typography>
+                            )}
+                          {row.isAddOn && (
+                            <Box
+                              component="span"
+                              sx={{
+                                flexShrink: 0,
+                                px: 0.45,
+                                py: 0.05,
+                                borderRadius: "4px",
+                                fontSize: "0.5rem",
+                                fontWeight: 700,
+                                lineHeight: 1.2,
+                                whiteSpace: "nowrap",
+                                color: colors.green.text,
+                                background: colors.green.bg,
+                                border: `0.5px solid ${colors.green.border ?? colors.green.text}`,
+                              }}
+                            >
+                              ADD-ONS
+                            </Box>
+                          )}
+                        </Box>
+                      ) : null}
+                      <Typography
+                        onClick={
+                          onBrandClick ? () => onBrandClick(row) : undefined
+                        }
+                        title={
+                          onBrandClick
+                            ? "Open this transaction for purchase"
+                            : undefined
+                        }
+                        sx={{
+                          fontSize: "0.78rem",
+                          fontWeight: 600,
+                          // A link looks like a link.
+                          color: onBrandClick
+                            ? colors.blue.text
+                            : colors.gray.textPrimary,
+                          lineHeight: 1,
+                          // Same spacing as the header card: the gap between
+                          // the code line and the big text lives on the BIG
+                          // text (mirrors the transaction-code → client gap).
+                          mt: 0.15,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          cursor: onBrandClick ? "pointer" : "default",
+                          ...(onBrandClick && {
+                            "&:hover": { textDecoration: "underline" },
+                          }),
+                        }}
+                      >
+                        {row.strBrandModel}
+                      </Typography>
+                      {/* The ITEM NAME the batch was bought as — uppercase,
+                      between the brand · model and the date. Only hosts
+                      that ask for it paint it (showItemName). */}
+                      {showItemName && row.strItemName && (
+                        <Typography
+                          title={row.strItemName}
+                          sx={{
+                            fontSize: "0.55rem",
+                            fontWeight: 600,
+                            color: colors.gray.textSecondary,
+                            textTransform: "uppercase",
+                            letterSpacing: "0.03em",
+                            lineHeight: 1.1,
+                            mt: 0.15,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {row.strItemName}
+                        </Typography>
+                      )}
+                      <Typography
+                        sx={{
+                          fontSize: "0.58rem",
+                          color: colors.gray.textMuted,
                           textTransform: "uppercase",
-                          letterSpacing: "0.03em",
                           lineHeight: 1.1,
                           mt: 0.15,
                           whiteSpace: "nowrap",
@@ -942,168 +1041,355 @@ export default function ItemsTable({
                           textOverflow: "ellipsis",
                         }}
                       >
-                        {row.strItemName}
+                        {row.dtLog}
                       </Typography>
-                    )}
-                    <Typography
-                      sx={{
-                        fontSize: "0.58rem",
-                        color: colors.gray.textMuted,
-                        textTransform: "uppercase",
-                        lineHeight: 1.1,
-                        mt: 0.15,
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {row.dtLog}
-                    </Typography>
+                    </Box>
                   </Box>
-                </Box>
 
-                {/* QTY | PRICE | TOTAL PRICE | ACTIONS — the delivered side
+                  {/* QTY | PRICE | TOTAL PRICE | ACTIONS — the delivered side
                   stacks PURCHASE / SELLING (QTY rides on the purchased
                   value line); the for-delivery side keeps the compact
                   single-amount purchase columns. */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    flexShrink: 0,
-                  }}
-                >
-                  {/* QTY — vertically centred like every other column, so
+                  <Box
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {/* QTY — vertically centred like every other column, so
                     it no longer hugs the top of the stacked rows. */}
-                  {showSelling ? (
-                    <Box
-                      sx={{
-                        ...cellSx(COL_W, "center"),
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        alignSelf: "center",
-                      }}
-                    >
-                      <Typography sx={valueSx}>
-                        {fmtQty(row.nQuantity)}{" "}
-                        <Typography
-                          component="span"
-                          sx={{ fontSize: "0.5rem", color: valueSx.color }}
-                        >
-                          {row.strUOM}
+                    {showSelling ? (
+                      <Box
+                        sx={{
+                          ...cellSx(COL_W, "center"),
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          alignSelf: "center",
+                        }}
+                      >
+                        <Typography sx={valueSx}>
+                          {fmtQty(row.nQuantity)}{" "}
+                          <Typography
+                            component="span"
+                            sx={{ fontSize: "0.5rem", color: valueSx.color }}
+                          >
+                            {row.strUOM}
+                          </Typography>
                         </Typography>
-                      </Typography>
-                    </Box>
-                  ) : (
-                    /* Compact QTY — single line, centred like the plain
+                      </Box>
+                    ) : (
+                      /* Compact QTY — single line, centred like the plain
                      purchase cells beside it. */
-                    <Box sx={cellSx(COL_W, "center")}>
-                      <Typography sx={valueSx}>
-                        {fmtQty(row.nQuantity)}{" "}
-                        <Typography
-                          component="span"
-                          sx={{ fontSize: "0.5rem", color: valueSx.color }}
-                        >
-                          {row.strUOM}
+                      <Box sx={cellSx(COL_W, "center")}>
+                        <Typography sx={valueSx}>
+                          {fmtQty(row.nQuantity)}{" "}
+                          <Typography
+                            component="span"
+                            sx={{ fontSize: "0.5rem", color: valueSx.color }}
+                          >
+                            {row.strUOM}
+                          </Typography>
                         </Typography>
-                      </Typography>
-                    </Box>
-                  )}
+                      </Box>
+                    )}
 
-                  {/* PRICE — DELIVERED: the unit amount under its lifecycle
+                    {/* PRICE — DELIVERED: the unit amount under its lifecycle
                     label, PURCHASE on top, SELLING under it (a dash until
                     prices arrive). FOR DELIVERY: the plain single
                     purchase amount. */}
-                  {showSelling ? (
-                    <Box sx={stackedColSx}>
-                      <StackedAmountLine label="PURCHASE" colors={colors}>
+                    {showSelling ? (
+                      <Box sx={stackedColSx}>
+                        <StackedAmountLine label="PURCHASE" colors={colors}>
+                          <PickableValue
+                            value={Number(
+                              purchaseOptionOf(row)?.dUnitPrice ?? 0,
+                            )}
+                            sx={valueSx}
+                          >
+                            {fmtPHP(
+                              Number(purchaseOptionOf(row)?.dUnitPrice ?? 0),
+                            )}
+                          </PickableValue>
+                        </StackedAmountLine>
+                        <StackedAmountLine label="SELLING" colors={colors}>
+                          <PickableValue
+                            value={unitSellingPriceOf(row, sellingPrices)}
+                            sx={valueSx}
+                          >
+                            {fmtSelling(unitSellingPriceOf(row, sellingPrices))}
+                          </PickableValue>
+                        </StackedAmountLine>
+                      </Box>
+                    ) : (
+                      <Box sx={cellSx(COL_W, "right")}>
                         <PickableValue
                           value={Number(
-                            row._raw?.purchaseOption?.dUnitPrice ?? 0,
+                            purchaseOptionOf(row)?.dUnitPrice ?? 0,
                           )}
                           sx={valueSx}
                         >
                           {fmtPHP(
-                            Number(row._raw?.purchaseOption?.dUnitPrice ?? 0),
+                            Number(purchaseOptionOf(row)?.dUnitPrice ?? 0),
                           )}
                         </PickableValue>
-                      </StackedAmountLine>
-                      <StackedAmountLine label="SELLING" colors={colors}>
-                        <PickableValue
-                          value={unitSellingPriceOf(row, sellingPrices)}
-                          sx={valueSx}
-                        >
-                          {fmtSelling(unitSellingPriceOf(row, sellingPrices))}
-                        </PickableValue>
-                      </StackedAmountLine>
-                    </Box>
-                  ) : (
-                    <Box sx={cellSx(COL_W, "right")}>
-                      <PickableValue
-                        value={Number(
-                          row._raw?.purchaseOption?.dUnitPrice ?? 0,
-                        )}
-                        sx={valueSx}
-                      >
-                        {fmtPHP(
-                          Number(row._raw?.purchaseOption?.dUnitPrice ?? 0),
-                        )}
-                      </PickableValue>
-                    </Box>
-                  )}
+                      </Box>
+                    )}
 
-                  {/* TOTAL PRICE — DELIVERED: same stacking, PURCHASE = qty ×
+                    {/* TOTAL PRICE — DELIVERED: same stacking, PURCHASE = qty ×
                     bought-at, SELLING = qty × selling. FOR DELIVERY: the
                     plain single purchase total. */}
-                  {showSelling ? (
-                    <Box sx={stackedColSx}>
-                      <StackedAmountLine label="PURCHASE" colors={colors}>
-                        <PickableValue value={itemTotal(row)} sx={valueSx}>
-                          {fmtPHP(itemTotal(row))}
+                    {showSelling ? (
+                      <Box sx={stackedColSx}>
+                        <StackedAmountLine label="PURCHASE" colors={colors}>
+                          <PickableValue value={combinedRowTotal} sx={valueSx}>
+                            {fmtPHP(combinedRowTotal)}
+                          </PickableValue>
+                        </StackedAmountLine>
+                        <StackedAmountLine label="SELLING" colors={colors}>
+                          <PickableValue
+                            value={rowSellingTotal(row, sellingPrices)}
+                            sx={valueSx}
+                          >
+                            {fmtSelling(rowSellingTotal(row, sellingPrices))}
+                          </PickableValue>
+                        </StackedAmountLine>
+                      </Box>
+                    ) : (
+                      <Box sx={cellSx(COL_W, "right")}>
+                        <PickableValue value={combinedRowTotal} sx={valueSx}>
+                          {fmtPHP(combinedRowTotal)}
                         </PickableValue>
-                      </StackedAmountLine>
-                      <StackedAmountLine label="SELLING" colors={colors}>
-                        <PickableValue
-                          value={rowSellingTotal(row, sellingPrices)}
-                          sx={valueSx}
-                        >
-                          {fmtSelling(rowSellingTotal(row, sellingPrices))}
-                        </PickableValue>
-                      </StackedAmountLine>
-                    </Box>
-                  ) : (
-                    <Box sx={cellSx(COL_W, "right")}>
-                      <PickableValue value={itemTotal(row)} sx={valueSx}>
-                        {fmtPHP(itemTotal(row))}
-                      </PickableValue>
-                    </Box>
-                  )}
+                      </Box>
+                    )}
 
-                  {/* ACTIONS */}
-                  {interactive && (
+                    {/* ACTIONS */}
+                    {interactive && (
+                      <Box
+                        sx={{
+                          ...cellSx(COL_W),
+                          display: "flex",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <IconButton
+                          size="small"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRowClick(row);
+                          }}
+                          sx={actionBtnSx}
+                        >
+                          <Visibility sx={{ fontSize: "0.75rem" }} />
+                        </IconButton>
+                      </Box>
+                    )}
+                  </Box>
+                </Box>
+
+                {/* The group opens with a rule, then a clickable ADD-ONS
+                    label row carrying the rule below it. Clicking the
+                    label folds / unfolds just this item's add-ons. */}
+                {hasAddOns && (
+                  <>
+                    <Box sx={{ borderTop: `0.5px solid ${colors.divider}` }} />
                     <Box
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleAddOns(groupKey);
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={!addOnsCollapsed}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggleAddOns(groupKey);
+                        }
+                      }}
                       sx={{
-                        ...cellSx(COL_W),
+                        // Aligns with the main item's text (row padding +
+                        // numbering spacer + gap).
+                        pl: 5.5,
+                        pr: 2,
+                        py: 0.75,
                         display: "flex",
-                        justifyContent: "center",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 0.4,
+                        cursor: "pointer",
+                        userSelect: "none",
+                        borderBottom: `0.5px solid ${colors.divider}`,
+                        "&:hover": { background: colors.hover },
                       }}
                     >
-                      <IconButton
-                        size="small"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRowClick(row);
-                        }}
-                        sx={actionBtnSx}
-                      >
-                        <Visibility sx={{ fontSize: "0.75rem" }} />
-                      </IconButton>
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                        <Typography
+                          sx={{
+                            fontSize: "0.5rem",
+                            fontWeight: 700,
+                            color: colors.green.text,
+                            lineHeight: 1,
+                          }}
+                        >
+                          ADD-ONS
+                        </Typography>
+                        {/* How many add-on lines this group folds. */}
+                        <Box
+                          component="span"
+                          sx={{
+                            flexShrink: 0,
+                            px: 0.45,
+                            py: 0.05,
+                            borderRadius: "4px",
+                            fontSize: "0.5rem",
+                            fontWeight: 700,
+                            lineHeight: 1.2,
+                            color: colors.green.text,
+                            background: colors.green.bg,
+                            border: `0.5px solid ${colors.green.border ?? colors.green.text}`,
+                          }}
+                        >
+                          {row.addOns.length}
+                        </Box>
+                      </Box>
+                      {addOnsCollapsed ? (
+                        <KeyboardArrowDown
+                          sx={{ fontSize: "0.7rem", color: colors.green.text }}
+                        />
+                      ) : (
+                        <KeyboardArrowUp
+                          sx={{ fontSize: "0.7rem", color: colors.green.text }}
+                        />
+                      )}
                     </Box>
-                  )}
-                </Box>
-              </Box>
+                  </>
+                )}
+
+                {/* ADD-ON ROWS */}
+                {hasAddOns &&
+                  !addOnsCollapsed &&
+                  row.addOns.map((addon, aIdx) => {
+                    const isLastAddOn = aIdx === row.addOns.length - 1;
+                    return (
+                      <Box
+                        key={addon.id ?? `addon-${idx}-${aIdx}`}
+                        onClick={
+                          interactive ? () => onRowClick(addon) : undefined
+                        }
+                        sx={{
+                          ...rowSxProps,
+                          pt: aIdx === 0 ? 0.5 : 0,
+                          pb: isLastAddOn ? 1 : 0.5,
+                          borderBottom: isLastAddOn && !isLast
+                            ? `0.5px solid ${colors.divider}`
+                            : "none",
+                        }}
+                      >
+                        {/* LEFT: Spacer for Numbering + Brand/Model */}
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1,
+                            flex: { sm: 1 },
+                            minWidth: { xs: 180, sm: 0 },
+                          }}
+                        >
+                          {/* Numbering Spacer */}
+                          <Box sx={{ width: 20, flexShrink: 0 }} />
+
+                          <Box sx={{ flex: 1, minWidth: 0, ml: 1.5 }}>
+                            <Typography
+                              sx={{
+                                fontSize: "0.72rem",
+                                fontWeight: 600,
+                                color: colors.gray.textPrimary,
+                                lineHeight: 1,
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                              }}
+                            >
+                              {addon.strBrandModel}
+                            </Typography>
+                            <Typography
+                              sx={{
+                                fontSize: "0.58rem",
+                                color: colors.gray.textMuted,
+                                textTransform: "uppercase",
+                                lineHeight: 1.1,
+                                mt: 0.15,
+                                whiteSpace: "nowrap",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                              }}
+                            >
+                              {addon.dtLog}
+                            </Typography>
+                          </Box>
+                        </Box>
+
+                        {/* QTY | PRICE | TOTAL columns */}
+                        <Box
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1,
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Box sx={cellSx(COL_W, "center")}>
+                            <Typography sx={valueSx}>
+                              {fmtQty(addon.nQuantity)}{" "}
+                              <Typography
+                                component="span"
+                                sx={{
+                                  fontSize: "0.5rem",
+                                  color: valueSx.color,
+                                }}
+                              >
+                                {addon.strUOM}
+                              </Typography>
+                            </Typography>
+                          </Box>
+
+                          {/* PRICE / TOTAL — add-ons print only their
+                              purchase amounts, never a selling price (the
+                              selling columns belong to the main item). */}
+                          <Box sx={cellSx(COL_W, "right")}>
+                            <PickableValue
+                              value={Number(
+                                purchaseOptionOf(addon)?.dUnitPrice ?? 0,
+                              )}
+                              sx={valueSx}
+                            >
+                              {fmtPHP(
+                                Number(
+                                  purchaseOptionOf(addon)?.dUnitPrice ?? 0,
+                                ),
+                              )}
+                            </PickableValue>
+                          </Box>
+
+                          <Box sx={cellSx(COL_W, "right")}>
+                            <PickableValue value={itemTotal(addon)} sx={valueSx}>
+                              {fmtPHP(itemTotal(addon))}
+                            </PickableValue>
+                          </Box>
+
+                          {/* Action Spacer */}
+                          {interactive && <Box sx={cellSx(COL_W)} />}
+                        </Box>
+                      </Box>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+              </Fragment>
             );
           })}
         </Box>

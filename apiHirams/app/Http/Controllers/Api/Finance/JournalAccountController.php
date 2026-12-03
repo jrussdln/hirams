@@ -255,9 +255,10 @@ class JournalAccountController extends ApiController
     {
         $v = $request->validated();
 
-        $type      = $v['type'];
-        $accountId = $v['includeAccountId'] ?? null;
+        $type            = $v['type'];
+        $accountId       = $v['includeAccountId'] ?? null;
+        $parentAccountId = $v['nParentAccountId'] ?? null;
 
-        return response()->json($this->service->unlinkedRecords($type, $accountId));
+        return response()->json($this->service->unlinkedRecords($type, $accountId, $parentAccountId));
     }
 }

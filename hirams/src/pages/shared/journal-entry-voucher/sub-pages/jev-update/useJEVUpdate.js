@@ -11,6 +11,7 @@ import { withSpinner, showSwal } from "../../../../../utils/helpers/swal.jsx";
 import {
   mapInventoryItems,
   itemTotal,
+  groupAddOns,
   isDeliveredRow,
   rowTransactionId,
 } from "../../../inventory/itemRows.js";
@@ -168,6 +169,10 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
             cStatus: data.cStatus ?? "",
             cJEVLinkType: data.cJEVLinkType ?? "",
             collectionTransaction,
+            // The raw batches booked on this journal. Used when every
+            // aggregated row carrying its id is a DELIVERED aggregate
+            // (which lists both its R and D JEV ids) — see itemRows.
+            inventories: data.inventories ?? [],
           };
           setJev(stripped);
           setItem(`jev_${jevId}`, stripped);
@@ -325,6 +330,12 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
         : [String(i.nJEVId ?? "")];
 
     const matched = inventory.filter((i) => idsOf(i).includes(jevId));
+    // A batch that was fully delivered has no positive / stock row left in
+    // the aggregated list — only a DELIVERED aggregate whose nJEVIds names
+    // BOTH its received and delivered journals. The journal's show payload
+    // still carries the original batches, so use them when the aggregated
+    // direction filter leaves nothing.
+    const rawBatches = Array.isArray(jev?.inventories) ? jev.inventories : [];
 
     // ── D (Delivered Items) ─────────────────────────────────────────
     // ONLY the rows this JEV itself covers — the same JEV id stamped on
@@ -342,31 +353,18 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
     if (linkType === "D") {
       const delivered = matched.filter((i) => isDeliveredRow({ _raw: i }));
       if (!delivered.length) return []; // nothing delivered carries this JEV
-      return mapInventoryItems(delivered);
+      return groupAddOns(mapInventoryItems(delivered));
     }
 
-    // ── R (Received Purchases), and an absent/unknown type ──────────
-    // Everything still carrying this JEV is the RECEIVED side: pending
-    // and cancelled batches as they are, plus — once the purchase item is
-    // approved — the aggregates getInventory folds it into:
-    //
-    //   Stock     = what is still on hand   (positive rows, net of…)
-    //   Delivered = what has since gone out (the negative rows)
-    //
-    // The Delivered aggregate MUST stay in: it lists this R JEV because
-    // its goods were received under it, and dropping it emptied this
-    // block twice over —
-    //   • fully delivered: getInventory emits NO Stock entry at all
-    //     (stockQty is 0), so the Delivered one was the only row left
-    //     and an R JEV showed no Items table while the D JEV beside it
-    //     did;
-    //   • partially delivered: the block was short everything that had
-    //     gone out, so its total no longer matched the amount the JEV
-    //     was booked for.
-    //
-    // Stock + Delivered of ONE purchase item IS the quantity received,
-    // so the two aggregates are merged back into a single row — one
-    // batch, received quantity, listed once instead of split in two.
+    if (linkType === "R") {
+      const received = matched.filter((i) => !isDeliveredRow({ _raw: i }));
+      const source = received.length ? received : rawBatches;
+      if (!source.length) return [];
+
+      return groupAddOns(mapInventoryItems(source));
+    }
+
+    // ── Default / unknown type ──────────────────────────────────────
     const rows = [];
     const aggregateAt = new Map(); // nPurchaseItemId → slot in `rows`
     matched.forEach((i) => {
@@ -385,7 +383,6 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
       }
 
       const prev = rows[at];
-      // Prefer the Stock entry as the base: it carries the received rows.
       const base = prev.cStatus === "S" ? prev : i;
       rows[at] = {
         ...base,
@@ -399,7 +396,7 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
     });
 
     return mapInventoryItems(rows);
-  }, [inventory, jevId, isInventoryBacked, linkType]);
+  }, [inventory, jev?.inventories, jevId, isInventoryBacked, linkType]);
 
   // An R JEV's table is the RECEIVED side: its rows are valued at cost,
   // so the selling columns — which only mean something once a batch has
@@ -408,7 +405,12 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
   const isReceivedSide = linkType === "R";
 
   const itemsTotal = useMemo(
-    () => itemRows.reduce((sum, r) => sum + itemTotal(r), 0),
+    () =>
+      itemRows.reduce((sum, r) => {
+        // itemTotal already folds in a row's add-ons — adding them again
+        // double-counts them now that D rows are grouped like R rows.
+        return sum + itemTotal(r);
+      }, 0),
     [itemRows],
   );
 
@@ -605,6 +607,9 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
       if (verdict.balanced) return;
       await JevAPI.update(jevId, { cStatus: draftStatus });
       window.dispatchEvent(new CustomEvent("jev_data_updated"));
+      if (["R", "D"].includes(linkType)) {
+        window.dispatchEvent(new CustomEvent("inventory_data_updated"));
+      }
     } catch (err) {
       console.error("Failed to set the unbalanced JEV back to Draft:", err);
     }
@@ -678,11 +683,11 @@ export default function useJEVUpdate({ jevId: jevIdOverride } = {}) {
           await JevAPI.update(jevId, { cStatus: nextStatus });
           await fetchJev();
           window.dispatchEvent(new CustomEvent("jev_data_updated"));
-          // Undo Finalize on a Received / Delivered JEV also returns its
-          // inventory batches to Pending (server-side in JevService). Refresh
-          // this tab's inventory panels — the realtime broadcast only reaches
-          // the OTHER tabs.
-          if (nextStatus === draftStatus && ["R", "D"].includes(linkType)) {
+          // Finalize / Undo Finalize on a Received / Delivered JEV also moves
+          // its inventory batches (server-side in JevService). Refresh this
+          // tab's inventory panels — the realtime broadcast only reaches the
+          // OTHER tabs.
+          if (["R", "D"].includes(linkType)) {
             window.dispatchEvent(new CustomEvent("inventory_data_updated"));
           }
         });

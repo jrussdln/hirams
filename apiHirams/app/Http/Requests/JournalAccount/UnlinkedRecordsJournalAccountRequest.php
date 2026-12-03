@@ -18,6 +18,7 @@ class UnlinkedRecordsJournalAccountRequest extends FormRequest
         return [
             'type'             => 'required|in:C,S',
             'includeAccountId' => 'nullable|integer',
+            'nParentAccountId' => 'nullable|integer',
         ];
     }
 }

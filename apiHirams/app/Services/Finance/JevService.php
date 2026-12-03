@@ -199,15 +199,30 @@ class JevService
         // stamped on from Pending to Active, so leaving only the JEV at Draft
         // would still count the goods as stock / delivered — the journal and
         // its batches must move together.
+        $inventoryBacked = in_array(
+            (string) $jev->cJEVLinkType,
+            $this->inventoryJevTypes(),
+            true,
+        );
         $undoFinalize =
             $previousStatus === $this->statusCode('Active', 'A') &&
             $nextStatus === $this->statusCode('Draft', 'P') &&
-            in_array((string) $jev->cJEVLinkType, $this->inventoryJevTypes(), true);
+            $inventoryBacked;
+        // Finalizing from the JEV page posts the explicit Active code (the
+        // inventory screen posts "toggle"). Both paths must move the journal
+        // AND its batches, so the flip lives here rather than in a caller.
+        $finalizeInventory =
+            $previousStatus === $this->statusCode('Draft', 'P') &&
+            $nextStatus === $this->statusCode('Active', 'A') &&
+            $inventoryBacked;
 
-        DB::transaction(function () use ($jev, $payload, $undoFinalize) {
+        DB::transaction(function () use ($jev, $payload, $undoFinalize, $finalizeInventory) {
             $jev->update($payload);
             if ($undoFinalize) {
                 $this->rollbackInventoryToPending($jev);
+            }
+            if ($finalizeInventory) {
+                $this->activateInventoryForJev($jev);
             }
         });
 
@@ -232,6 +247,26 @@ class JevService
             (string) (array_search('Received Purchases', $types, true) ?: 'R'),
             (string) (array_search('Delivered / CSI', $types, true) ?: 'D'),
         ]));
+    }
+
+    /**
+     * Finalize: move the batches stamped with this JEV from Pending to
+     * Active, so they leave the Pending JEV workspace and enter stock /
+     * delivered totals. Cancelled batches keep their own status.
+     */
+    private function activateInventoryForJev(Jev $jev): void
+    {
+        $ids = Inventory::where('nJEVId', $jev->nJEVId)
+            ->where('cStatus', 'P')
+            ->pluck('nInventoryId');
+
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        Inventory::whereIn('nInventoryId', $ids)->update(['cStatus' => 'A']);
+
+        broadcast(new InventoryUpdated('jev_finalize', (int) $ids->first()))->toOthers();
     }
 
     /**

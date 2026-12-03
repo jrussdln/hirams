@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { Tooltip } from "@mui/material";
 import PageLayout from "../../../components/layouts/page/content-page";
 import BaseButton from "../../../components/ui/form/BaseButton";
@@ -125,6 +125,23 @@ export default function JournalAccountsView({
     }
     closeReport();
   }, [showJevUpdate, demoteIfUnbalanced, closeReport]);
+
+  // Sidebar → "Journal Accounts" clicked while already on this page.
+  // Resets all local sub-views (JEV update panel and Ledger panel) back to
+  // the default "Chart of journal accounts" view.
+  useEffect(() => {
+    const onReselect = async (e) => {
+      if (e?.detail?.to !== "/journal-account") return;
+      if (jevUpdateId != null) {
+        await demoteIfUnbalanced?.();
+        setJevUpdateId(null);
+      }
+      setReportFilterOpen(false);
+      closeReport();
+    };
+    window.addEventListener("nav_item_reselect", onReselect);
+    return () => window.removeEventListener("nav_item_reselect", onReselect);
+  }, [jevUpdateId, demoteIfUnbalanced, closeReport, setReportFilterOpen]);
 
   // The list itself needs no footer; the ledger and the JEV have a Back.
   const footerLActions = showReport ? (

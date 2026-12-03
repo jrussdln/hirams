@@ -704,6 +704,10 @@ export default function useInventory() {
     jevPendingCount,
     groupHasJev,
     pendingJevs,
+    // All JEVs on this group, whatever their status — the drill-down shows
+    // an already-finalized journal too (read-only) instead of an empty
+    // "No JEV Entries" box.
+    groupJevs,
     canFinalizeJevs,
     jevBalanceMessage,
     jevBalanceLoading,
