@@ -1,3 +1,6 @@
+// From Uiverse.io by mobinkakei - https://uiverse.io/mobinkakei/pink-deer-76
+// MIT License, Copyright (c) mobinkakei (Mobeen)
+
 import React, { useMemo } from "react";
 import { Box, keyframes } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -9,7 +12,6 @@ import getThemeColors from "../../../utils/style/getThemeColors";
 const useColors = (c) => ({
   front: c.violet.text,
   back: c.slate.mutedColor,
-  text: c.gray.textSecondary,
 });
 
 // ─────────────────────────────────────────────────────────────────
@@ -39,28 +41,23 @@ const circleInner = keyframes`
   100% { stroke-dashoffset: 97; }
 `;
 
-const textAnimation = keyframes`
-  0% { clip-path: inset(0 100% 0 0); }
-  50% { clip-path: inset(0); }
-  100% { clip-path: inset(0 0 0 100%); }
-`;
-
 const WifiLoader = ({
-  size = 64, // px, maps to the loader's overall box (outer svg is size + 22)
+  size = 20, // px, overall box; rings scale with it (20px box ≈ 27px outer ring, same as DotSpinner's dot/box loaders)
   frontColor, // maps to --front-color (defaults to theme violet)
   backColor, // maps to --back-color (defaults to theme muted/neutral)
-  textColor, // maps to --text-color (defaults to theme secondary text)
-  message = false,
-  loadingText = "Searching",
 }) => {
+  // Source geometry is based on a 64px box (86 / 60 / 34px rings). Scale every
+  // ring by the same ratio so the loader can be dropped into small buttons.
+  const ratio = size / 64;
+  const ringSize = (base) => `${base * ratio}px`;
+
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const base = useMemo(() => getThemeColors(isDark), [isDark]);
-  const colors = useMemo(() => useColors(base), [base]);
+  const colors = useColors(base);
 
   const resolvedFront = frontColor ?? colors.front;
   const resolvedBack = backColor ?? colors.back;
-  const resolvedText = textColor ?? colors.text;
 
   const circleSx = {
     fill: "none",
@@ -75,101 +72,130 @@ const WifiLoader = ({
     <Box
       sx={{
         display: "inline-flex",
-        flexDirection: "column",
         alignItems: "center",
-        gap: message ? 4.5 : 0,
+        justifyContent: "center",
+        width: size,
+        height: size,
+        borderRadius: `${50 * ratio}px`,
+        position: "relative",
       }}
     >
+      {/* Outer ring — 86x86 */}
       <Box
+        component="svg"
+        viewBox="0 0 86 86"
         sx={{
-          width: size,
-          height: size,
-          borderRadius: "50px",
-          position: "relative",
+          position: "absolute",
           display: "flex",
           justifyContent: "center",
           alignItems: "center",
+          height: ringSize(86),
+          width: ringSize(86),
         }}
       >
-        {/* Outer ring */}
         <Box
-          component="svg"
-          viewBox="0 0 86 86"
-          sx={{ position: "absolute", height: "86px", width: "86px", display: "flex", justifyContent: "center", alignItems: "center" }}
-        >
-          <Box
-            component="circle"
-            cx="43" cy="43" r="40"
-            sx={{ ...circleSx, stroke: resolvedBack, strokeDasharray: "62.75 188.25", animation: `${circleOuter} 1.8s ease infinite 0.3s` }}
-          />
-          <Box
-            component="circle"
-            cx="43" cy="43" r="40"
-            sx={{ ...circleSx, stroke: resolvedFront, strokeDasharray: "62.75 188.25", animation: `${circleOuter} 1.8s ease infinite 0.15s` }}
-          />
-        </Box>
-
-        {/* Middle ring */}
-        <Box
-          component="svg"
-          viewBox="0 0 60 60"
-          sx={{ position: "absolute", height: "60px", width: "60px", display: "flex", justifyContent: "center", alignItems: "center" }}
-        >
-          <Box
-            component="circle"
-            cx="30" cy="30" r="27"
-            sx={{ ...circleSx, stroke: resolvedBack, strokeDasharray: "42.5 127.5", animation: `${circleMiddle} 1.8s ease infinite 0.25s` }}
-          />
-          <Box
-            component="circle"
-            cx="30" cy="30" r="27"
-            sx={{ ...circleSx, stroke: resolvedFront, strokeDasharray: "42.5 127.5", animation: `${circleMiddle} 1.8s ease infinite 0.1s` }}
-          />
-        </Box>
-
-        {/* Inner ring */}
-        <Box
-          component="svg"
-          viewBox="0 0 34 34"
-          sx={{ position: "absolute", height: "34px", width: "34px", display: "flex", justifyContent: "center", alignItems: "center" }}
-        >
-          <Box
-            component="circle"
-            cx="17" cy="17" r="14"
-            sx={{ ...circleSx, stroke: resolvedBack, strokeDasharray: "22 66", animation: `${circleInner} 1.8s ease infinite 0.2s` }}
-          />
-          <Box
-            component="circle"
-            cx="17" cy="17" r="14"
-            sx={{ ...circleSx, stroke: resolvedFront, strokeDasharray: "22 66", animation: `${circleInner} 1.8s ease infinite 0.05s` }}
-          />
-        </Box>
-      </Box>
-
-      {/* Label — data-text double-layer shine effect, same trick as the original CSS */}
-      {message && (
-        <Box
-          data-text={loadingText}
+          component="circle"
+          cx="43"
+          cy="43"
+          r="40"
           sx={{
-            position: "relative",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            textTransform: "lowercase",
-            fontWeight: 500,
-            fontSize: "14px",
-            letterSpacing: "0.2px",
-            "&::before, &::after": { content: "attr(data-text)" },
-            "&::before": { color: resolvedText },
-            "&::after": {
-              color: resolvedFront,
-              animation: `${textAnimation} 3.6s ease infinite`,
-              position: "absolute",
-              left: 0,
-            },
+            ...circleSx,
+            stroke: resolvedBack,
+            strokeDasharray: "62.75 188.25",
+            animation: `${circleOuter} 1.8s ease infinite 0.3s`,
           }}
         />
-      )}
+        <Box
+          component="circle"
+          cx="43"
+          cy="43"
+          r="40"
+          sx={{
+            ...circleSx,
+            stroke: resolvedFront,
+            strokeDasharray: "62.75 188.25",
+            animation: `${circleOuter} 1.8s ease infinite 0.15s`,
+          }}
+        />
+      </Box>
+
+      {/* Middle ring — 60x60 */}
+      <Box
+        component="svg"
+        viewBox="0 0 60 60"
+        sx={{
+          position: "absolute",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: ringSize(60),
+          width: ringSize(60),
+        }}
+      >
+        <Box
+          component="circle"
+          cx="30"
+          cy="30"
+          r="27"
+          sx={{
+            ...circleSx,
+            stroke: resolvedBack,
+            strokeDasharray: "42.5 127.5",
+            animation: `${circleMiddle} 1.8s ease infinite 0.25s`,
+          }}
+        />
+        <Box
+          component="circle"
+          cx="30"
+          cy="30"
+          r="27"
+          sx={{
+            ...circleSx,
+            stroke: resolvedFront,
+            strokeDasharray: "42.5 127.5",
+            animation: `${circleMiddle} 1.8s ease infinite 0.1s`,
+          }}
+        />
+      </Box>
+
+      {/* Inner ring — 34x34 */}
+      <Box
+        component="svg"
+        viewBox="0 0 34 34"
+        sx={{
+          position: "absolute",
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: ringSize(34),
+          width: ringSize(34),
+        }}
+      >
+        <Box
+          component="circle"
+          cx="17"
+          cy="17"
+          r="14"
+          sx={{
+            ...circleSx,
+            stroke: resolvedBack,
+            strokeDasharray: "22 66",
+            animation: `${circleInner} 1.8s ease infinite 0.2s`,
+          }}
+        />
+        <Box
+          component="circle"
+          cx="17"
+          cy="17"
+          r="14"
+          sx={{
+            ...circleSx,
+            stroke: resolvedFront,
+            strokeDasharray: "22 66",
+            animation: `${circleInner} 1.8s ease infinite 0.05s`,
+          }}
+        />
+      </Box>
     </Box>
   );
 };

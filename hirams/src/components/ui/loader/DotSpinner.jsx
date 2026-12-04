@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from "react";
 import { Box, keyframes, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../utils/style/getThemeColors";
+import WifiLoader from "./WifiLoader";
 
 // ─────────────────────────────────────────────────────────────────
 // INLINE COLOR MAP — per-file useColors pattern (PROMPT 1)
@@ -46,6 +47,21 @@ const ball2 = keyframes`
   }
 `;
 
+// The box loader uses the exact same motion as the ball loader (rotate / box1 /
+// box2 in the source CSS == rotate / ball1 / ball2 here). Only the shape differs:
+// squares instead of circles — handled via `borderRadius` in the render below.
+const box1 = ball1;
+const box2 = ball2;
+
+// ─────────────────────────────────────────────────────────────────
+// DEFAULT SPINNER FLAG
+// "wifi" → Uiverse wifi rings (spinner only) | "dot" → circular balls
+// "box" → square boxes
+// Flip this once to change the loader used by every <DotSpinner />.
+// Any caller can override it per-instance with the `spinner` prop.
+// ─────────────────────────────────────────────────────────────────
+const defaultSpinner = "wifi";
+
 // ── Label keyframes — kept exactly like the original DotSpinner ──
 const fadeInUp = keyframes`
  0% { opacity: 0; transform: translateY(9px); }
@@ -61,15 +77,15 @@ const shimmer = keyframes`
 
 const MESSAGES = [
   "Please wait…",
-  "Hang tight!",
-  "Almost there…",
-  "On the go…",
-  "Loading magic ✨",
-  "Just a moment…",
+  // "Hang tight!",
+  // "Almost there…",
+  // "On the go…",
+  // "Loading magic ✨",
+  // "Just a moment…",
   "Fetching data…",
-  "Working on it…",
-  "Stay with us…",
-  "Nearly done…",
+  // "Working on it…",
+  // "Stay with us…",
+  // "Nearly done…",
 ];
 
 const DotSpinner = ({
@@ -80,14 +96,22 @@ const DotSpinner = ({
   messageCycle = true,
   messageInterval = 2200,
   loadingMessage = null,
+  spinner = defaultSpinner, // "dot" | "box"
 }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const base = useMemo(() => getThemeColors(isDark), [isDark]);
-  const colors = useMemo(() => useColors(base), [base]);
+  const colors = useColors(base);
 
   const resolvedColor1 = color1 ?? colors.ball1;
   const resolvedColor2 = color2 ?? colors.ball2;
+  const isWifi = spinner === "wifi";
+  // Keep the wifi rings the same on-screen size as the dot/box loaders
+  // (50 * scale px across): the wifi outer ring is 86/64 of its box.
+  const wifiSize = Math.round((50 * scale * 64) / 86);
+  const isBox = spinner === "box";
+  const spin1 = isBox ? box1 : ball1;
+  const spin2 = isBox ? box2 : ball2;
 
   // Shimmer gradient uses the same two colors driving the balls
   const shimmerFrom = resolvedColor1;
@@ -114,46 +138,54 @@ const DotSpinner = ({
         gap: 1.5,
       }}
     >
-      {/* Ball loader */}
-      <Box
-        sx={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Box
-          style={{
-            "--color-1": resolvedColor1,
-            "--color-2": resolvedColor2,
-            "--size": `${scale}px`,
-          }}
-          sx={{
-            animation: `${rotate} 1s infinite`,
-            height: "calc(50 * var(--size))",
-            width: "calc(50 * var(--size))",
-            position: "relative",
-            "&::before, &::after": {
-              content: '""',
-              display: "block",
-              borderRadius: "50%",
-              height: "calc(20 * var(--size))",
-              width: "calc(20 * var(--size))",
-            },
-            "&::before": {
-              animation: `${ball1} 1s infinite`,
-              backgroundColor: "var(--color-1)",
-              boxShadow: "calc(30 * var(--size)) 0 0 var(--color-2)",
-              marginBottom: "calc(10 * var(--size))",
-            },
-            "&::after": {
-              animation: `${ball2} 1s infinite`,
-              backgroundColor: "var(--color-2)",
-              boxShadow: "calc(30 * var(--size)) 0 0 var(--color-1)",
-            },
-          }}
+      {/* Loader — wifi rings (spinner only), balls (dot) or squares (box) */}
+      {isWifi ? (
+        <WifiLoader
+          size={wifiSize}
+          frontColor={resolvedColor1}
+          backColor={resolvedColor2}
         />
-      </Box>
+      ) : (
+        <Box
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Box
+            style={{
+              "--color-1": resolvedColor1,
+              "--color-2": resolvedColor2,
+              "--size": `${scale}px`,
+            }}
+            sx={{
+              animation: `${rotate} 1s infinite`,
+              height: "calc(50 * var(--size))",
+              width: "calc(50 * var(--size))",
+              position: "relative",
+              "&::before, &::after": {
+                content: '""',
+                display: "block",
+                borderRadius: isBox ? "0" : "50%",
+                height: "calc(20 * var(--size))",
+                width: "calc(20 * var(--size))",
+              },
+              "&::before": {
+                animation: `${spin1} 1s infinite`,
+                backgroundColor: "var(--color-1)",
+                boxShadow: "calc(30 * var(--size)) 0 0 var(--color-2)",
+                marginBottom: "calc(10 * var(--size))",
+              },
+              "&::after": {
+                animation: `${spin2} 1s infinite`,
+                backgroundColor: "var(--color-2)",
+                boxShadow: "calc(30 * var(--size)) 0 0 var(--color-1)",
+              },
+            }}
+          />
+        </Box>
+      )}
 
       {/* Label — same shimmer-gradient styling as the original DotSpinner */}
       {message && (
@@ -197,4 +229,8 @@ const DotSpinner = ({
   );
 };
 
+// Convenience wrapper for the square-box variant.
+const BoxLoader = (props) => <DotSpinner {...props} spinner="box" />;
+
+export { BoxLoader };
 export default DotSpinner;

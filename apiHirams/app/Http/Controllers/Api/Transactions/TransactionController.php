@@ -941,8 +941,8 @@ class TransactionController extends ApiController
 
                 'dtDelivery'             => 'nullable|date',
                 'strDeliveryPlace'       => 'nullable|string',
-                'strOfficeName'          => 'required|string|max:40',
-                'strOfficeNickName'      => 'required|string|max:20',
+                'strOfficeName'          => 'nullable|string|max:40',
+                'strOfficeNickName'      => 'nullable|string|max:20',
                 'bIsPreCanvas'           => 'nullable|boolean',
             ]);
 
@@ -996,8 +996,8 @@ class TransactionController extends ApiController
 
                 'dtDelivery'             => 'nullable|date',
                 'strDeliveryPlace'       => 'nullable|string',
-                'strOfficeName'          => 'required|string|max:40',
-                'strOfficeNickName'      => 'required|string|max:20',
+                'strOfficeName'          => 'nullable|string|max:40',
+                'strOfficeNickName'      => 'nullable|string|max:20',
                 'bIsPreCanvas'           => 'nullable|boolean',
             ]);
 
