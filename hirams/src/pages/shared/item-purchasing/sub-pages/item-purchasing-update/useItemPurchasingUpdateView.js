@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../../constants/form-validation/messages.js";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import PurchaseCartAPI from "../../../../../api/endpoints/purchase-cart.api.js";
@@ -9,7 +10,7 @@ import UserAPI from "../../../../../api/endpoints/user.api.js";
 import useKeysLabels from "../../../../../hooks/useKeysLabels.js";
 import { buildRoleGroups } from "../../../../../hooks/useRoleBuilder.js";
 import { getItem, setItem, removeItem } from "../../../../../utils/storage/localStorage.js";
-import { showSwal, withSpinner } from "../../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../../components/ui/swal";
 import { printRoute } from "../../../../../utils/helpers/printRoute.js";
 import InventoryAPI from "../../../../../api/endpoints/inventory.api.js"; // adjust name/path
 import SerialNumberAPI from "../../../../../api/endpoints/serial-number.api.js";
@@ -138,7 +139,7 @@ const shrinkItemRows = async ({
 
   if (left > 0)
     throw new Error(
-      `Could only take back ${take - left} of ${take} unit(s) — the record was refreshed.`,
+      M.PURCHASING.takeBackLimited(take - left, take),
     );
 };
 
@@ -1965,9 +1966,9 @@ export default function useItemPurchasingUpdateView() {
     // cleared/blank document counts as empty, while real content — the
     // seeded default or previously saved details — passes.
     if (!hasShippingText(paymentForm.strShippingDetails))
-      errors.strShippingDetails = "Shipping details is required.";
+      errors.strShippingDetails = M.PURCHASING.shippingDetailsRequired;
     if (!paymentForm.cPaymentTerms)
-      errors.cPaymentTerms = "Payment terms is required.";
+      errors.cPaymentTerms = M.PURCHASING.paymentTermsRequired;
     return errors;
   };
   const handleProceedToPODetails = async () => {

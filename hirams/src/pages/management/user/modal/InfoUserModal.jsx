@@ -36,7 +36,7 @@ import BaseButton from "../../../../components/ui/form/BaseButton.jsx";
 import Toast from "../../../../components/ui/banner/Toast.jsx";
 import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import MediaRoute from "../../../../routes/MediaRoute.jsx";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ─────────────────────────────────────────────────────────────────────

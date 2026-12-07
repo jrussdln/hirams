@@ -11,7 +11,7 @@ import {
   removeItem,
   hasItem,
 } from "../../../utils/storage/localStorage.js";
-import { withSpinner } from "../../../utils/helpers/swal.jsx";
+import { withSpinner } from "../../../components/ui/swal";
 import useKeysLabels from "../../../hooks/useKeysLabels.js";
 
 export default function useVoucher() {

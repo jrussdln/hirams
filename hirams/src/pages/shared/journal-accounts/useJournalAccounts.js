@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import JournalAccountAPI from "../../../api/endpoints/journal-account.api.js";
 import JevEntriesAPI from "../../../api/endpoints/jev-entries.api.js";
 import useKeysLabels from "../../../hooks/useKeysLabels.js";
-import { withSpinner } from "../../../utils/helpers/swal.jsx";
+import { withSpinner } from "../../../components/ui/swal";
 import {
   getItem,
   setItem,

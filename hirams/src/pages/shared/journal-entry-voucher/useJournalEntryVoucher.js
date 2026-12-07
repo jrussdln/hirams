@@ -5,7 +5,7 @@ import useKeysLabels from "../../../hooks/useKeysLabels.js";
 import { fmtPHP } from "../../../utils/formatters/formatter.js";
 import { fmtDateTime, getPhilippinesTime } from "../../../utils/helpers/timeZone.js";
 import { getItem, setItem, hasItem } from "../../../utils/storage/localStorage.js";
-import { withSpinner } from "../../../utils/helpers/swal.jsx";
+import { withSpinner } from "../../../components/ui/swal";
 
 // The sidebar owns the picked JEV type: JevNav writes it here and announces
 // every change with a "jev_type_changed" event — the same contract the

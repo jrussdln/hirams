@@ -1,9 +1,10 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect } from "react";
 import { useTheme } from "@mui/material/styles";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import TransactionItemAPI from "../../../../api/endpoints/transaction-item.api.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import { validateFormData } from "../../../../utils/form/validation.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
@@ -79,7 +80,7 @@ function NewItemModal({
     if (!transactionHasABC) {
       if (!formData.abc || itemABC <= 0) {
         validationErrors.abc =
-          "Item ABC is required when transaction has no total ABC";
+          M.CANVAS.itemAbcRequiredNoTotal;
       }
     }
 
@@ -87,13 +88,13 @@ function NewItemModal({
     if (transactionHasABC && otherItemsABC > 0) {
       if (!formData.abc || itemABC <= 0) {
         validationErrors.abc =
-          "Item ABC is required since other items have ABC values";
+          M.CANVAS.itemAbcRequiredWithOthers;
       }
 
       // === Rule C: Sum of all items' ABC must NOT exceed Transaction ABC ===
       const newTotal = otherItemsABC + itemABC;
       if (itemABC > 0 && newTotal > txnABC) {
-        validationErrors.abc = `Total items ABC (₱${newTotal.toLocaleString()}) would exceed Transaction ABC (₱${txnABC.toLocaleString()})`;
+        validationErrors.abc = M.CANVAS.totalItemsAbcExceeds(newTotal.toLocaleString(), txnABC.toLocaleString());
       }
     }
 

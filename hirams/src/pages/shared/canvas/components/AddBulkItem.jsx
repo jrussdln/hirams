@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "@mui/material/styles";
@@ -8,7 +9,7 @@ import BaseButton from "../../../../components/ui/form/BaseButton.jsx";
 import { validateFormData } from "../../../../utils/form/validation";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
 import TransactionItemAPI from "../../../../api/endpoints/transaction-item.api.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import DataTable from "../../../../components/ui/form/DataTable";
 import { fmtPHP } from "../../../../utils/formatters/formatter.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
@@ -331,7 +332,7 @@ function AddBulkItem() {
       await showSwal("SUCCESS", {}, { entity: "Bulk Items", action: "added" });
       navigate(-1);
     } catch {
-      setSaveError("Failed to save items. Please try again.");
+      setSaveError(M.TOAST.saveItemsFailed);
     } finally {
       setSaving(false);
     }

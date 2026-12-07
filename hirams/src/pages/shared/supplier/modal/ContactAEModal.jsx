@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect } from "react";
 import { Grid, Box, Typography } from "@mui/material";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer";
@@ -10,7 +11,7 @@ import {
   phoneNoToDisplay,
 } from "../../../../utils/formatters/formatter.js";
 import { validateFormData } from "../../../../utils/form/validation";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 
 const useColors = (c) => ({
   blueBg: c.blue.bg,
@@ -93,7 +94,7 @@ export default function ContactAEModal({
       await showSwal("SUCCESS", {}, { entity, action: isEdit ? "updated" : "added" });
       onSuccess?.();
     } catch {
-      setErrors({ general: "Failed to save contact" });
+      setErrors({ general: M.TOAST.saveContactFailed });
     }
   };
 

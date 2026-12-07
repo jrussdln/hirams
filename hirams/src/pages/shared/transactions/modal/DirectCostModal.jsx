@@ -19,7 +19,7 @@ import DirectCostOptionAPI from "../../../../api/endpoints/direct-cost-option.ap
 import TransacVerificationModalContent from "../../../../components/ui/content/TransacVerificationModalContent.jsx";
 import Toast from "../../../../components/ui/banner/Toast.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import { getItem, setItem } from "../../../../utils/storage/localStorage.js";
 
@@ -494,13 +494,13 @@ function DirectCostModal({
 
   const validateForm = () => {
     const errs = {};
-    if (!formData.nDirectCostOptionID) errs.nDirectCostOptionID = "Required";
+    if (!formData.nDirectCostOptionID) errs.nDirectCostOptionID = M.PAGE.required;
     if (
       !formData.dAmount ||
       isNaN(Number(formData.dAmount)) ||
       Number(formData.dAmount) <= 0
     )
-      errs.dAmount = "Enter valid amount";
+      errs.dAmount = M.PAGE.invalidAmount;
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -555,7 +555,7 @@ function DirectCostModal({
       cancelEdit();
     } catch (err) {
       console.error("Error saving direct cost:", err);
-      showToast("Failed to save direct cost.", "error");
+      showToast(M.TOAST.saveDirectCostFailed, "error");
     } finally {
       setLoading(false);
       setLoadingMessage("");
@@ -591,7 +591,7 @@ function DirectCostModal({
       setTotalEWT(ewt);
       showToast(`${entity}${uiMessages.common.deletedSuccessfully}`, "success");
     } catch (err) {
-      showToast("Failed to delete direct cost.", "error");
+      showToast(M.TOAST.deleteDirectCostFailed, "error");
     } finally {
       setLoading(false);
       setLoadingMessage("");

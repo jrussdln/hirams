@@ -1,3 +1,4 @@
+import { CHAR_LENGTH as CL } from "../../../../constants/form-validation/char-length.js";
 import { useEffect } from "react";
 import { Box, TextField } from "@mui/material";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
@@ -72,7 +73,7 @@ export default function JEVAEModal({
           onChange={onTitleChange}
           error={!!titleError}
           helperText={titleError}
-          inputProps={{ maxLength: 100 }}
+          inputProps={{ maxLength: CL.JEV.strTitle }}
           inputRef={titleInputRef}
           autoFocus
         />

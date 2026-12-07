@@ -15,7 +15,7 @@ import AuthLayout from "../../../components/ui/auth/AuthLayout";
 import AuthTextField from "../../../components/ui/auth/AuthTextField";
 import AuthAlert from "../../../components/ui/auth/AuthAlert";
 import BaseButton from "../../../components/ui/form/BaseButton";
-import DotSpinner from "../../../components/ui/loader/DotSpinner";
+import Loader from "../../../components/ui/loader/Loader";
 import getThemeColors from "../../../utils/style/getThemeColors";
 
 // ── Component-specific color map: ONLY tokens this component uses ──
@@ -72,7 +72,7 @@ export default function ResetPasswordView({
             gap: 2,
           }}
         >
-          <DotSpinner size={10} />
+          <Loader size={10} />
           <Typography
             variant="body2"
             sx={{ color: colors.textSecondary, fontSize: "0.875rem" }}
@@ -173,7 +173,7 @@ export default function ResetPasswordView({
           >
             You will be redirected in a few seconds.
           </Typography>
-          <DotSpinner size={8} />
+          <Loader size={8} />
         </Box>
       </AuthLayout>
     );

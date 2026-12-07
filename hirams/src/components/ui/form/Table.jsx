@@ -15,7 +15,7 @@ import {
   MoreVert,
 } from "@mui/icons-material";
 import CustomPagination from "./Pagination";
-import { CustomTableSkeleton } from "../loader/Skeleton";
+import { CustomTableSkeleton } from "../loader/skeleton";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import UpDownIndicatorWidget from "../widget/UpDownIndicatorWidget";
 

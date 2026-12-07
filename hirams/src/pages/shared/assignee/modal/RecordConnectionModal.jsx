@@ -22,7 +22,7 @@ import {
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import RecordConnectionStructure from "../../../../components/ui/structure/RecordConnectionStructure.jsx";
 import AssigneeAPI from "../../../../api/endpoints/assignee.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { fmtPHP } from "../../../../utils/formatters/formatter.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 

@@ -3,7 +3,7 @@ import { Tooltip } from "@mui/material";
 import PageLayout from "../../../components/layouts/page/content-page";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import icons from "../../../utils/style/iconFormatStyles";
-import { showSwal, withSpinner } from "../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../components/ui/swal";
 import {
   LEDGER_CONFIRM_STYLES,
   JEV_CONFIRM_STYLES,

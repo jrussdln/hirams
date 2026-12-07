@@ -7,13 +7,13 @@ import {
   showSwal,
   showSpinner,
   withSpinner,
-} from "../../../utils/helpers/swal.jsx";
+} from "../../../components/ui/swal";
 import { validateFormData } from "../../../utils/form/validation";
 import {
   validatePassword,
   validateConfirmPassword,
 } from "../../../utils/formatters/formatter.js";
-import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../constants/form-validation/messages.js";
 import Swal from "sweetalert2";
 
 export default function useRegister() {
@@ -137,7 +137,7 @@ export default function useRegister() {
         Swal.close();
       } catch {
         Swal.close();
-        setErrors({ email: "Failed to send OTP. Please check your email." });
+        setErrors({ email: M.TOAST.otpSendFailed });
       } finally {
         setOtpSending(false);
       }

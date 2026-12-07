@@ -1,3 +1,4 @@
+import { CHAR_LENGTH as CL } from "../../../../constants/form-validation/char-length.js";
 import { useTheme } from "@mui/material/styles";
 import { Box, Typography, TextField } from "@mui/material";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
@@ -128,7 +129,7 @@ export default function JEVTitleDateUpdate({
             error={!!titleError}
             helperText={titleError}
             disabled={saving}
-            inputProps={{ maxLength: 100 }}
+            inputProps={{ maxLength: CL.JEV.strTitle }}
             inputRef={titleInputRef}
             autoFocus
             sx={{ flex: "1 1 180px", minWidth: 140 }}

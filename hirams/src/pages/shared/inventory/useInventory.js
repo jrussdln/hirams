@@ -5,7 +5,7 @@ import CompanyAPI from "../../../api/endpoints/company.api.js";
 import JevAPI from "../../../api/endpoints/jev.api.js";
 import JevEntriesAPI from "../../../api/endpoints/jev-entries.api.js";
 import { computeJevBalance } from "../../../hooks/useJEVBalance.js";
-import { showSwal, withSpinner } from "../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../components/ui/swal";
 import { rowTransactionId } from "./itemRows.js";
 
 import {

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Dialog, useTheme } from "@mui/material";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import BaseButton from "../form/BaseButton.jsx";
-import DotSpinner from "../loader/DotSpinner.jsx";
+import Loader from "../loader/Loader.jsx";
 
 const FONT = `'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
 
@@ -149,7 +149,7 @@ export default function Logout({ open, onConfirm, onCancel }) {
               justifyContent: "center",
             }}
           >
-            <DotSpinner size={8} />
+            <Loader size={8} />
           </div>
           <p
             style={{

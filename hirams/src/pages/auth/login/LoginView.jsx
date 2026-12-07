@@ -12,7 +12,7 @@ import AuthLayout from "../../../components/ui/auth/AuthLayout";
 import AuthTextField from "../../../components/ui/auth/AuthTextField";
 import AuthAlert from "../../../components/ui/auth/AuthAlert";
 import PrivacyBanner from "../../../components/ui/auth/PrivacyBanner";
-import DotSpinner from "../../../components/ui/loader/DotSpinner";
+import Loader from "../../../components/ui/loader/Loader";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
 import { getItem, setItem } from "../../../utils/storage/localStorage.js";
@@ -196,7 +196,7 @@ export default function LoginView({
 
           <BaseButton
             type="submit"
-            label={loading ? <DotSpinner size={8} /> : "Login"}
+            label={loading ? <Loader size={8} /> : "Login"}
             // Consent gates the form (only while DATA_PRIVACY_ENABLED is true).
             disabled={loading || !privacyAccepted}
             sx={{ width: "100%", py: { xs: 1.2, sm: 1.5 }, mb: 1 }}

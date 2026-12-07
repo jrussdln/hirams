@@ -99,7 +99,7 @@ export const getThemeColors = (isDark) => {
       skelMed: isDark ? "rgba(71,85,105,0.9)" : "#D1D5DB",
       skelFaint: isDark ? "rgba(84,102,125,0.8)" : "#E5E7EB",
 
-      // ── Plain neutrals for loader/Skeleton.jsx ─────────────────────────
+      // ── Plain neutrals for loader/skeleton.jsx ─────────────────────────
       // Deliberately HUE-FREE (pure gray / white): a loading skeleton must
       // never carry an accent tint, and dark mode uses gray-900-family
       // neutrals rather than the slate/navy surfaces used by real UI.

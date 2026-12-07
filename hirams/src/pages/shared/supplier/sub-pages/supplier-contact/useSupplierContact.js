@@ -1,7 +1,8 @@
+import { VALIDATION_MESSAGES as M } from "../../../../../constants/form-validation/messages.js";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import SupplierContactAPI from "../../../../../api/endpoints/supplier-contact.api.js";
-import { withSpinner, showSwal } from "../../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../../components/ui/swal";
 import { getItem, setItem, hasItem } from "../../../../../utils/storage/localStorage";
 
 export default function useSupplierContact() {
@@ -49,7 +50,7 @@ export default function useSupplierContact() {
           setIsFetched(true);
           if (list.length && list[0]?.supplier) setSupplier(list[0].supplier);
         } catch {
-          showToast("Failed to load contacts.", "error");
+          showToast(M.TOAST.loadContactsFailed, "error");
         }
         return;
       }
@@ -63,7 +64,7 @@ export default function useSupplierContact() {
         setIsFetched(true);
         if (list.length && list[0]?.supplier) setSupplier(list[0].supplier);
       } catch {
-        showToast("Failed to load contacts.", "error");
+        showToast(M.TOAST.loadContactsFailed, "error");
       } finally {
         setLoading(false);
       }

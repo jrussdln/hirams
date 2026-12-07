@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useMemo, useState } from "react";
 import { useTheme } from "@mui/material/styles";
 import { useNavigate } from "react-router-dom";
@@ -851,7 +852,7 @@ const PurchaseOptionRow = ({
       if (res?.purchaseOrder) {
         await onAddedToCart?.();
         window.dispatchEvent(new CustomEvent("cart_data_updated"));
-      } else throw new Error("No purchase order returned");
+      } else throw new Error(M.PAGE.noPurchaseOrder);
     });
   };
   // Remove-from-cart runs through a confirmation — the button only raises

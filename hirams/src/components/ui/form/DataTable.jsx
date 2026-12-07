@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Box, Grid, Paper, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { DataTableSkeleton } from "../loader/Skeleton";
+import { DataTableSkeleton } from "../loader/skeleton";
 import getThemeColors from "../../../utils/style/getThemeColors";
 
 

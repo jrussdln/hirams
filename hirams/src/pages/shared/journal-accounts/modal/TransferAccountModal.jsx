@@ -19,7 +19,7 @@ import {
   SearchOutlined,
 } from "@mui/icons-material";
 import JournalAccountAPI from "../../../../api/endpoints/journal-account.api.js";
-import { showSwal } from "../../../../utils/helpers/swal.jsx";
+import { showSwal } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 /**

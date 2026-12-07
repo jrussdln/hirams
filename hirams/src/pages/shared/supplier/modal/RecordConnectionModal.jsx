@@ -23,7 +23,7 @@ import ModalContainer from "../../../../components/layouts/modal/ModalContainer.
 import RecordConnectionStructure from "../../../../components/ui/structure/RecordConnectionStructure.jsx";
 import SupplierAPI from "../../../../api/endpoints/supplier.api.js";
 import useKeysLabels from "../../../../hooks/useKeysLabels.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { fmtPHP, fmtQty } from "../../../../utils/formatters/formatter.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 

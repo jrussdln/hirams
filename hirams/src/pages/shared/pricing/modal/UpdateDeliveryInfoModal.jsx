@@ -1,7 +1,8 @@
+import { UI_LIMITS } from "../../../../constants/form-validation/char-length.js";
 import React, { useState, useMemo } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { getItem } from "../../../../utils/storage/localStorage.js";
 import { useTheme } from "@mui/material/styles";
 import {
@@ -298,7 +299,7 @@ function UpdateDeliveryInfoModal({
                   fullWidth
                   value={strDeliveryPlace}
                   onChange={handlePlaceChange}
-                  inputProps={{ maxLength: 70 }}
+                  inputProps={{ maxLength: UI_LIMITS.deliveryPlace }}
                   multiline
                   minRows={2}
                   sx={{ "& textarea": { resize: "vertical" } }}

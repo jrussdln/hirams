@@ -23,7 +23,7 @@ import {
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import BaseButton from "../../../../components/ui/form/BaseButton.jsx";
 import Toast from "../../../../components/ui/banner/Toast.jsx";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 

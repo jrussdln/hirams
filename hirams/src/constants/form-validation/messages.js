@@ -138,6 +138,117 @@ export const VALIDATION_MESSAGES = {
     model: "Model is required",
     unitPrice: "Unit Price is required",
   },
+
+  // Auth screens
+  AUTH: {
+    usernameRequired: "Username is required.",
+    emailRequired: "Email address is required.",
+    checkInputs: "Please check your inputs and try again.",
+    resetLinkExpired: "This reset link has expired. Please request a new one.",
+  },
+
+  // Shared page-level errors
+  PAGE: {
+    nameRequired: "Name is required.",
+    nameMaxLength: (label, max) => `${label} must not exceed ${max} characters.`,
+    required: "Required",
+    invalidAmount: "Enter valid amount",
+    missingUserId: "User ID missing.",
+    linkNotFound: "Link not found",
+    noPurchaseOrder: "No purchase order returned",
+    failedLoadPriceRequests: "Failed to load price change requests.",
+    unknownRole: (role) => `Unknown role: ${role}`,
+  },
+
+  // Assignee
+  ASSIGNEE: {
+    nameRequired: "Assignee name is required.",
+    nameExists: "This assignee name already exists.",
+  },
+
+  // Transaction canvas
+  CANVAS: {
+    supplierContactRequired: "Supplier contact is required.",
+    itemAbcRequiredNoTotal:
+      "Item ABC is required when transaction has no total ABC",
+    itemAbcRequiredWithOthers:
+      "Item ABC is required since other items have ABC values",
+    totalItemsAbcExceeds: (total, txnAbc) =>
+      `Total items ABC (₱${total}) would exceed Transaction ABC (₱${txnAbc})`,
+  },
+
+  // Journal entry voucher lines
+  JEV: {
+    accountRequired: "Account is required",
+    amountPositive: "Amount must be > 0",
+    accountDuplicate:
+      "This account already exists here — please choose a different one.",
+    totalExceeds: (grandTotal, remaining) =>
+      `Total cannot exceed ₱${grandTotal}. Remaining max: ₱${remaining}`,
+  },
+
+  // Pricing
+  PRICING: {
+    itemSellingTotalExceeds: (name, selling, cap) =>
+      `"${name}" selling total ₱${selling} exceeds its ABC of ₱${cap}. Lower the markup.`,
+    sellingTotalExceeds: (selling, cap) =>
+      `Selling total (₱${selling}) exceeds transaction ABC ₱${cap}. Lower the markup.`,
+  },
+
+  // Vouchers
+  VOUCHER: {
+    assigneeNameRequired: "Assignee name is required",
+    nicknameRequired: "Nickname is required",
+    particularRequired: "Particular is required",
+    paymentTermsRequired: "Payment terms is required",
+    amountPositive: "Amount must be greater than 0",
+    amountPositiveShort: "Amount must be > 0",
+    quantityPositive: "Quantity must be greater than 0",
+    quantityPositiveShort: "Quantity must be > 0",
+    ewtNonNegative: "EWT must be 0 or more",
+    ewtExceedsLineTotal: "EWT cannot exceed the line total",
+  },
+
+  // Account settings
+  SETTINGS: {
+    firstNameRequired: "First name is required.",
+    lastNameRequired: "Last name is required.",
+    nicknameRequired: "Nickname is required.",
+  },
+
+  // Purchasing / inventory
+  PURCHASING: {
+    shippingDetailsRequired: "Shipping details is required.",
+    paymentTermsRequired: "Payment terms is required.",
+    serialQtyLimit: (max) =>
+      `Quantity limit reached — ${max} serial number(s) on this line.`,
+    snNotReceived: "This S/N was not part of the received items.",
+    serialAlreadyListed: (sn) => `"${sn}" is already in the list.`,
+    serialAlreadyRecorded: (sn) => `"${sn}" is already recorded for this item.`,
+    cameraAccess: "Could not access the camera. Check permissions and try again.",
+    takeBackLimited: (got, asked) =>
+      `Could only take back ${got} of ${asked} unit(s) — the record was refreshed.`,
+  },
+
+  // Pricing sets
+  PRICING_SET: {
+    nameRequired: "Name is required.",
+    missingTransactionId: "Transaction ID missing for new set.",
+  },
+
+  // Operation feedback (errors shown via toast / inline status)
+  TOAST: {
+    otpSendFailed: "Failed to send OTP. Please check your email.",
+    processingRequest: "Processing your request…",
+    saveItemsFailed: "Failed to save items. Please try again.",
+    selectProcurementOfficer: "Please select a procurement officer",
+    saveBankFailed: "Failed to save bank",
+    saveContactFailed: "Failed to save contact",
+    saveDirectCostFailed: "Failed to save direct cost.",
+    deleteDirectCostFailed: "Failed to delete direct cost.",
+    loadBanksFailed: "Failed to load banks.",
+    loadContactsFailed: "Failed to load contacts.",
+  },
 };
 
 export default VALIDATION_MESSAGES;

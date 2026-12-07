@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import ClientAPI from "../../../../api/endpoints/client.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { validateFormData } from "../../../../utils/form/validation.js";
 import {
   formatTIN,

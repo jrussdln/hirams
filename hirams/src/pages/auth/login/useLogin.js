@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../constants/form-validation/messages.js";
 import { saveMappings } from "../../../utils/storage/mappingCache.js";
 import { setItem, getItem } from "../../../utils/storage/localStorage.js";
 import AuthAPI from "../../../api/endpoints/auth.api.js";
@@ -89,8 +89,8 @@ export default function useLogin() {
     if (!strUserName.trim() || !strPassword) {
       // Field-specific messages live under the inputs, not on the status line.
       const errors = {};
-      if (!strUserName.trim()) errors.username = "Username is required.";
-      if (!strPassword) errors.password = "Password is required.";
+      if (!strUserName.trim()) errors.username = M.AUTH.usernameRequired;
+      if (!strPassword) errors.password = uiMessages.common.requiredPassword;
       showFieldErrors(errors, errors.username ? "username" : "password");
       return;
     }

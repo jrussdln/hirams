@@ -4,7 +4,7 @@
 import React, { useMemo } from "react";
 import { Box, keyframes } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import getThemeColors from "../../../utils/style/getThemeColors";
+import getThemeColors from "../../../../utils/style/getThemeColors";
 
 // ─────────────────────────────────────────────────────────────────
 // INLINE COLOR MAP — per-file useColors pattern (PROMPT 1)

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthAPI from "../../../api/endpoints/auth.api.js";
-import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../constants/form-validation/messages.js";
 
 export default function useForgotPassword() {
   const navigate = useNavigate();
@@ -49,8 +49,8 @@ export default function useForgotPassword() {
     // Field-specific messages go under the inputs, so the status line stays
     // quiet here instead of repeating them.
     const errors = {};
-    if (!username.trim()) errors.username = "Username is required.";
-    if (!email.trim()) errors.email = "Email address is required.";
+    if (!username.trim()) errors.username = M.AUTH.usernameRequired;
+    if (!email.trim()) errors.email = M.AUTH.emailRequired;
     if (Object.keys(errors).length) {
       showFieldErrors(errors);
       return;
@@ -87,7 +87,7 @@ export default function useForgotPassword() {
           email: "This email is not registered to the provided username.",
         });
       } else if (error.status === 422) {
-        setStatus("Please check your inputs and try again.", "error");
+        setStatus(M.AUTH.checkInputs, "error");
       } else {
         setStatus(uiMessages.common.errorMessage, "error");
       }

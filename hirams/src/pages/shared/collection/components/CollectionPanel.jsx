@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { Box, Typography, useTheme } from "@mui/material";
 import CompareView from "../../canvas/components/CompareView";
 import TransactionItemsTable from "../../canvas/components/TransactionItemsTable";
-import { PurchasePageSkeleton } from "../../../../components/ui/loader/Skeleton";
+import { PurchasePageSkeleton } from "../../../../components/ui/loader/skeleton";
 import getThemeColors from "../../../../utils/style/getThemeColors";
 
 const useColors = (c) => ({

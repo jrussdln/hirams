@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
-import DotSpinner from "../../../components/ui/loader/DotSpinner";
+import Loader from "../../../components/ui/loader/Loader";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import { DragIndicatorOutlined } from "@mui/icons-material";
@@ -366,7 +366,7 @@ function ModalContainer({
                   bgcolor: colors.overlayBg,
                 }}
               >
-                <DotSpinner message={true} loadingMessage={customMessage} />
+                <Loader variant="modal" loadingMessage={customMessage} />
               </Box>
             </Fade>
           </Box>

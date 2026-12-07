@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useEffect, useState, useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import { Box, Typography, Divider } from "@mui/material";
@@ -6,7 +7,7 @@ import ModalContainer from "../../../../components/layouts/modal/ModalContainer.
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 const useColors = (c) => ({
@@ -91,7 +92,7 @@ function AssignProcurementModal({
 
   const handleProceed = () => {
     if (!assignForm.user_id)
-      return setErrors({ user_id: "Please select a procurement officer" });
+      return setErrors({ user_id: M.TOAST.selectProcurementOfficer });
     setErrors({});
     setStep("confirm");
   };

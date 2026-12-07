@@ -18,7 +18,7 @@ import {
   EditRounded,
   ManageAccountsOutlined,
 } from "@mui/icons-material";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import useKeysLabels from "../../../../hooks/useKeysLabels.js";
 import UserAPI from "../../../../api/endpoints/user.api.js";
 import AuthAPI from "../../../../api/endpoints/auth.api.js";
@@ -34,7 +34,7 @@ import {
 import SettingsConfirmationModal from "../modal/SettingsConfirmationModal.jsx";
 import AccountPanelSkeleton from "./AccountPanelSkeleton.jsx";
 import { SETTINGS_CONFIRM_STYLES } from "../../../../utils/style/sharedConfirmStyles.jsx";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ─── THEME COLORS — neutral only (same tokens the Storage Manager uses) ────
@@ -514,11 +514,11 @@ function AccountPanel() {
   const handleSaveProfile = () => {
     const newErrors = {};
     if (!editData.firstName?.trim())
-      newErrors.firstName = "First name is required.";
+      newErrors.firstName = M.SETTINGS.firstNameRequired;
     if (!editData.lastName?.trim())
-      newErrors.lastName = "Last name is required.";
+      newErrors.lastName = M.SETTINGS.lastNameRequired;
     if (!editData.nickname?.trim())
-      newErrors.nickname = "Nickname is required.";
+      newErrors.nickname = M.SETTINGS.nicknameRequired;
 
     if (Object.keys(newErrors).length) {
       setEditErrors(newErrors);

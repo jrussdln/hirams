@@ -8,9 +8,9 @@ import { Typography, Link, Box } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import PurchaseOptionAPI from "../../../../api/endpoints/purchase-option.api.js";
 import SupplierContactField from "./SupplierContactField.jsx";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import { validateFormData } from "../../../../utils/form/validation.js";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import useMapping from "../../../../hooks/useMapping.js";
 
 const initialFormData = {
@@ -301,7 +301,7 @@ function NewOptionModal({
   const validate = () => {
     const validationErrors = validateFormData(formData, "TRANSACTION_OPTION");
     if (!formData.nSupplierContactId) {
-      validationErrors.nSupplierContactId = "Supplier contact is required.";
+      validationErrors.nSupplierContactId = M.CANVAS.supplierContactRequired;
     }
     setErrors(validationErrors);
     return Object.keys(validationErrors).length === 0;

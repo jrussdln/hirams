@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../../constants/form-validation/messages.js";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import PurchaseOrderAPI from "../../../../../api/endpoints/purchase-order.api.js";
@@ -9,7 +10,7 @@ import JevEntriesAPI from "../../../../../api/endpoints/jev-entries.api.js";
 import VoucherSupplierAPI from "../../../../../api/endpoints/voucher-supplier.api.js";
 import VoucherAssigneeAPI from "../../../../../api/endpoints/voucher-assignee.api.js";
 import { getItem, setItem } from "../../../../../utils/storage/localStorage.js";
-import { withSpinner, showSwal } from "../../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../../components/ui/swal";
 import { printRoute } from "../../../../../utils/helpers/printRoute.js";
 import useKeysLabels from "../../../../../hooks/useKeysLabels.js";
 import { toCents, centsLabel } from "../../../../../utils/helpers/money.js";
@@ -689,17 +690,17 @@ export default function useVoucherUpdate() {
   const handleSaveAssignee = async () => {
     const errs = {};
     if (!formData.particular?.trim())
-      errs.particular = "Particular is required";
+      errs.particular = M.VOUCHER.particularRequired;
     if (!formData.amount || Number(formData.amount) <= 0)
-      errs.amount = "Amount must be > 0";
+      errs.amount = M.VOUCHER.amountPositiveShort;
     if (!formData.quantity || Number(formData.quantity) <= 0)
-      errs.quantity = "Quantity must be > 0";
+      errs.quantity = M.VOUCHER.quantityPositiveShort;
     // EWT is optional, but it can never be negative or exceed the line total.
     const ewt = Number(formData.ewt || 0);
     if (!Number.isFinite(ewt) || ewt < 0)
-      errs.ewt = "EWT must be 0 or more";
+      errs.ewt = M.VOUCHER.ewtNonNegative;
     else if (ewt > Number(formData.amount || 0) * Number(formData.quantity || 1))
-      errs.ewt = "EWT cannot exceed the line total";
+      errs.ewt = M.VOUCHER.ewtExceedsLineTotal;
     setFormErrors(errs);
     if (Object.keys(errs).length) return;
 

@@ -3,8 +3,8 @@ import { useTheme } from "@mui/material";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import { getItem } from "../../../../utils/storage/localStorage.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
@@ -165,7 +165,7 @@ function TransactionActionModal({
 
   const buildRequest = () => {
     const userId = getItem("user", {})?.nUserId;
-    if (!userId) throw new Error("User ID missing.");
+    if (!userId) throw new Error(M.PAGE.missingUserId);
 
     /* ── FOR COLLECTION (role-agnostic, fixed target status) ────────────── */
     if (action === "for_collection") {
@@ -322,7 +322,7 @@ function TransactionActionModal({
       return { apiFn, payload, targetStatus: nextStatusCode };
     }
 
-    throw new Error(`Unknown role: ${role}`);
+    throw new Error(M.PAGE.unknownRole(role));
   };
 
   const confirmAction = async () => {

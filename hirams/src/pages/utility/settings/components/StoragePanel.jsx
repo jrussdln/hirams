@@ -24,7 +24,7 @@ import {
   WarningAmberRounded,
 } from "@mui/icons-material";
 import BaseButton from "../../../../components/ui/form/BaseButton.jsx";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import SettingsConfirmationModal from "../modal/SettingsConfirmationModal.jsx";
 import { SETTINGS_CONFIRM_STYLES } from "../../../../utils/style/sharedConfirmStyles.jsx";

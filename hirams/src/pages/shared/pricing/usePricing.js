@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useBlocker } from "react-router-dom";
 import TransactionAPI from "../../../api/endpoints/transaction.api.js";
 import PricingAPI from "../../../api/endpoints/pricing.api.js";
 import { subscribeDynamicChannel } from "../../../realtime/dynamicChannel.js";
-import { showSwal, withSpinner } from "../../../utils/helpers/swal";
+import { showSwal, withSpinner } from "../../../components/ui/swal";
 import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
 import { fmtPHP } from "../../../utils/formatters/formatter.js";
 import * as localStorage from "../../../utils/storage/localStorage.js";

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../../../../utils/style/getThemeColors";
-import DotSpinner from "../../../../../../components/ui/loader/DotSpinner";
+import Loader from "../../../../../../components/ui/loader/Loader";
 
 const ITEM_HEIGHT = "min-h-[26px]";
 
@@ -118,7 +118,7 @@ const SidebarSubmenu = ({
         {label}
       </span>
       {countLoading ? (
-        <DotSpinner scale={0.28} />
+        <Loader variant="sidebar" />
       ) : (
         <div
           className="flex items-center gap-1 flex-shrink-0"

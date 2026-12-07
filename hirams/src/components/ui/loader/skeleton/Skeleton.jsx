@@ -20,7 +20,7 @@
 import React, { useMemo } from "react";
 import { Box, Grid, Paper, Skeleton } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import getThemeColors from "../../../utils/style/getThemeColors";
+import getThemeColors from "../../../../utils/style/getThemeColors";
 
 /* ═══════════════════════════════════════════════════════════════════
    Primitive: animated shimmer cell

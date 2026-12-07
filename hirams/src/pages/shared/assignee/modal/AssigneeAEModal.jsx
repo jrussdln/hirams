@@ -1,6 +1,7 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useEffect, useState } from "react";
 import AssigneeAPI from "../../../../api/endpoints/assignee.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import {
@@ -61,7 +62,7 @@ function AssigneeAEModal({
 
   const validateForm = () => {
     const newErrors = {};
-    if (!formData.name?.trim()) newErrors.name = "Assignee name is required.";
+    if (!formData.name?.trim()) newErrors.name = M.ASSIGNEE.nameRequired;
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -84,8 +85,8 @@ function AssigneeAEModal({
             strAssigneeName: formData.name.trim(),
           });
           if (res.exists) {
-            setErrors({ name: "This assignee name already exists." });
-            throw new Error("This assignee name already exists.");
+            setErrors({ name: M.ASSIGNEE.nameExists });
+            throw new Error(M.ASSIGNEE.nameExists);
           }
         }
 

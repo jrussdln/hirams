@@ -1,8 +1,10 @@
+import { CHAR_LENGTH as CL } from "../../../../constants/form-validation/char-length.js";
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import { Box } from "@mui/material";
 import DirectCostOptionAPI from "../../../../api/endpoints/direct-cost-option.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 
 function DirectCostAEModal({ open, onClose, initialData = null, onSaved }) {
@@ -40,9 +42,9 @@ function DirectCostAEModal({ open, onClose, initialData = null, onSaved }) {
     const newErrors = {};
 
     if (!formData.costName.trim()) {
-      newErrors.costName = "Name is required.";
-    } else if (formData.costName.length > 20) {
-      newErrors.costName = "Name must not exceed 20 characters.";
+      newErrors.costName = M.PAGE.nameRequired;
+    } else if (formData.costName.length > CL.DIRECT_COST_OPTION.costName) {
+      newErrors.costName = M.PAGE.nameMaxLength("Name", CL.DIRECT_COST_OPTION.costName);
     }
 
     setErrors(newErrors);

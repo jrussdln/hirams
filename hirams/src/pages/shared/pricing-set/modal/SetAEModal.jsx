@@ -1,8 +1,9 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import { Box } from "@mui/material";
 import PricingAPI from "../../../../api/endpoints/pricing.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 
 function SetAEModal({
@@ -42,7 +43,7 @@ function SetAEModal({
     // Validation
     const newErrors = {};
     if (!formData.name.trim()) {
-      newErrors.name = "Name is required.";
+      newErrors.name = M.PRICING_SET.nameRequired;
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -69,7 +70,7 @@ function SetAEModal({
       } else {
         // ADD - include transactionId
         if (!transactionId)
-          throw new Error("Transaction ID missing for new set.");
+          throw new Error(M.PRICING_SET.missingTransactionId);
         await withSpinner("Adding", async () => {
           await PricingAPI.createPricingSet({
             strName: formData.name.trim(),

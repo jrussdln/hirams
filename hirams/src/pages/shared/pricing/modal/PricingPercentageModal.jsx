@@ -11,8 +11,8 @@ import {
   useTheme,
 } from "@mui/material";
 import { Percent, TrendingUp, TrendingDown } from "@mui/icons-material";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ─── CENTRALIZED THEME COLORS ────────────────────────────────────────────
@@ -283,11 +283,11 @@ function PricingPercentageModal({
     if (abcViolation) {
       if (abcViolation.type === "item") {
         setError(
-          `"${abcViolation.name}" selling total ₱${fmt(abcViolation.sellingTotal)} exceeds its ABC of ₱${fmt(abcViolation.cap)}. Lower the markup.`,
+          M.PRICING.itemSellingTotalExceeds(abcViolation.name, fmt(abcViolation.sellingTotal), fmt(abcViolation.cap)),
         );
       } else {
         setError(
-          `Selling total (₱${fmt(abcViolation.sellingTotal)}) exceeds transaction ABC ₱${fmt(abcViolation.cap)}. Lower the markup.`,
+          M.PRICING.sellingTotalExceeds(fmt(abcViolation.sellingTotal), fmt(abcViolation.cap)),
         );
       }
       return;

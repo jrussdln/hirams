@@ -19,7 +19,7 @@ import {
 } from "@mui/icons-material";
 import JournalAccountAPI from "../../../../api/endpoints/journal-account.api.js";
 import JevEntriesAPI from "../../../../api/endpoints/jev-entries.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 /**

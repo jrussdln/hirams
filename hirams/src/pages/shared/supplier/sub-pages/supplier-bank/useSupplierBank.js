@@ -1,7 +1,8 @@
+import { VALIDATION_MESSAGES as M } from "../../../../../constants/form-validation/messages.js";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import SupplierBankAPI from "../../../../../api/endpoints/supplier-bank.api.js";
-import { withSpinner, showSwal } from "../../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../../components/ui/swal";
 import { getItem, setItem, hasItem } from "../../../../../utils/storage/localStorage";
 
 export default function useSupplierBank() {
@@ -46,7 +47,7 @@ export default function useSupplierBank() {
           setItem(`supplier_banks_${supplierId}`, list);
           setIsFetched(true);
         } catch {
-          showToast("Failed to load banks.", "error");
+          showToast(M.TOAST.loadBanksFailed, "error");
         }
         return;
       }
@@ -59,7 +60,7 @@ export default function useSupplierBank() {
         setItem(`supplier_banks_${supplierId}`, list);
         setIsFetched(true);
       } catch {
-        showToast("Failed to load banks.", "error");
+        showToast(M.TOAST.loadBanksFailed, "error");
       } finally {
         setLoading(false);
       }

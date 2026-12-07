@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Box, Typography, IconButton, Skeleton, useTheme } from "@mui/material";
@@ -530,14 +531,14 @@ export default function JevViewPanel({
     const selectedAccountId = Number(formData.nJournalAccountId);
 
     if (!formData.nJournalAccountId)
-      errs.nJournalAccountId = "Account is required";
-    if (!formData.amount || amount <= 0) errs.amount = "Amount must be > 0";
+      errs.nJournalAccountId = M.JEV.accountRequired;
+    if (!formData.amount || amount <= 0) errs.amount = M.JEV.amountPositive;
 
     // An account may be used only ONCE per side. The same account is allowed
     // again on the opposite side (once in Debit and once in Credit).
     if (selectedAccountId && usedAccountIds.includes(selectedAccountId)) {
       errs.nJournalAccountId =
-        "This account already exists here — please choose a different one.";
+        M.JEV.accountDuplicate;
     }
 
     // A voucher JEV is capped by its particulars. An R/D JEV is NOT: the
@@ -560,7 +561,7 @@ export default function JevViewPanel({
           (editingEntry
             ? currentTotal - Math.abs(Number(editingEntry.dAmount || 0))
             : currentTotal);
-        errs.amount = `Total cannot exceed ₱${grandTotal.toFixed(2)}. Remaining max: ₱${Math.max(0, remaining).toFixed(2)}`;
+        errs.amount = M.JEV.totalExceeds(grandTotal.toFixed(2), Math.max(0, remaining).toFixed(2));
       }
     }
 

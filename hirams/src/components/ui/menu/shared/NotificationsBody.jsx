@@ -15,7 +15,7 @@ import { useNavigate } from "react-router-dom";
 
 import getThemeColors from "../../../../utils/style/getThemeColors";
 import useNotifications from "../../../../hooks/useNotifications";
-import { NotificationSkeleton } from "../../loader/Skeleton";
+import { NotificationSkeleton } from "../../loader/skeleton";
 
 /* ═════════════════════════════════════════════════════════════ */
 

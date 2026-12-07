@@ -12,10 +12,11 @@ import { useNavigate } from "react-router-dom";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import { validateFormData } from "../../../../utils/form/validation.js";
+import { CHAR_LENGTH } from "../../../../constants/form-validation/char-length.js";
 import ClientAPI from "../../../../api/endpoints/client.api.js";
 import CompanyAPI from "../../../../api/endpoints/company.api.js";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { getPhilippinesTime } from "../../../../utils/helpers/timeZone.js";
 import echo from "../../../../lib/echo.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
@@ -265,6 +266,7 @@ function TransactionAEModal({
         "cProcMode",
         "cProcSource",
         "dTotalABC",
+        "strRefNumber",
       ];
 
     if (step === 2) {
@@ -432,7 +434,12 @@ function TransactionAEModal({
               options: procSourceOptions,
               xs: 5,
             },
-            { label: "Reference Number", name: "strRefNumber", xs: 6 },
+            {
+              label: "Reference Number",
+              name: "strRefNumber",
+              xs: 6,
+              maxLength: CHAR_LENGTH.TRANSACTION.strRefNumber,
+            },
             { label: "Total ABC", name: "dTotalABC", type: "peso", xs: 6 },
           ]
         : [

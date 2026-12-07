@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import { useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -85,7 +86,7 @@ export default function PriceChangeRequestModal({ open, onClose }) {
       .catch((err) => {
         if (cancelled) return;
         console.error("Failed to fetch price change requests:", err);
-        setError("Failed to load price change requests.");
+        setError(M.PAGE.failedLoadPriceRequests);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

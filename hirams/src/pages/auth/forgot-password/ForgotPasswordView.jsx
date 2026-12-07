@@ -11,7 +11,7 @@ import BaseButton from "../../../components/ui/form/BaseButton";
 import AuthLayout from "../../../components/ui/auth/AuthLayout";
 import AuthTextField from "../../../components/ui/auth/AuthTextField";
 import AuthAlert from "../../../components/ui/auth/AuthAlert";
-import DotSpinner from "../../../components/ui/loader/DotSpinner";
+import Loader from "../../../components/ui/loader/Loader";
 import getThemeColors from "../../../utils/style/getThemeColors";
 
 // ── Component-specific color map: ONLY tokens this component uses ──
@@ -181,7 +181,7 @@ export default function ForgotPasswordView({
           />
 
           <BaseButton
-            label={loading ? <DotSpinner size={8} /> : "Send Reset Link"}
+            label={loading ? <Loader size={8} /> : "Send Reset Link"}
             type="submit"
             disabled={loading}
             icon={!loading && <LockReset fontSize="small" />}

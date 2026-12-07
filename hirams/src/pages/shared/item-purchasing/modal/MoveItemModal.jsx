@@ -19,7 +19,7 @@ import {
 } from "@mui/icons-material";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import PurchaseOrderAPI from "../../../../api/endpoints/purchase-order.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { fmtPHP } from "../../../../utils/formatters/formatter.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 

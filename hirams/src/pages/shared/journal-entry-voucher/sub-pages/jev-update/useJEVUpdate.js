@@ -7,7 +7,7 @@ import InventoryAPI from "../../../../../api/endpoints/inventory.api.js";
 import PricingAPI from "../../../../../api/endpoints/pricing.api.js";
 import DirectCostAPI from "../../../../../api/endpoints/direct-cost.api.js";
 import DirectCostOptionAPI from "../../../../../api/endpoints/direct-cost-option.api.js";
-import { withSpinner, showSwal } from "../../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../../components/ui/swal";
 import {
   mapInventoryItems,
   itemTotal,

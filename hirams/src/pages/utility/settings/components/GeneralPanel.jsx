@@ -21,7 +21,7 @@ import { useNavigate } from "react-router-dom";
 import BaseButton from "../../../../components/ui/form/BaseButton.jsx";
 import useKeysLabels from "../../../../hooks/useKeysLabels.js";
 import { getItem } from "../../../../utils/storage/localStorage.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import MediaRoute from "../../../../routes/MediaRoute.jsx";
 import SettingsConfirmationModal from "../modal/SettingsConfirmationModal.jsx";

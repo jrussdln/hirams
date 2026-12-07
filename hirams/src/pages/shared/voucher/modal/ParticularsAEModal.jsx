@@ -7,7 +7,7 @@ import { fmtPHP } from "../../../../utils/formatters/formatter.js";
 import PurchaseOrderAPI from "../../../../api/endpoints/purchase-order.api.js";
 import VoucherAPI from "../../../../api/endpoints/voucher.api.js";
 import VoucherSupplierAPI from "../../../../api/endpoints/voucher-supplier.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 const useColors = (c) => ({

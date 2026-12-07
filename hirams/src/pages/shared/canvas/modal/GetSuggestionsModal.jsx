@@ -17,9 +17,9 @@ import PurchaseOptionAPI from "../../../../api/endpoints/purchase-option.api.js"
 import SupplierContactField from "./SupplierContactField.jsx";
 import EwtTypeField from "../../../../components/ui/form/EwtTypeField.jsx";
 import useMapping from "../../../../hooks/useMapping.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import { validateFormData } from "../../../../utils/form/validation.js";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import { fmtDate } from "../../../../utils/formatters/formatter.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
@@ -619,7 +619,7 @@ function GetSuggestionsModal({
     const validationErrors = validateFormData(formData, "TRANSACTION_OPTION");
     // Same rule as NewOptionModal — the supplier contact is required
     if (!formData.nSupplierContactId) {
-      validationErrors.nSupplierContactId = "Supplier contact is required.";
+      validationErrors.nSupplierContactId = M.CANVAS.supplierContactRequired;
     }
     setErrors(validationErrors);
     return Object.keys(validationErrors).length === 0;

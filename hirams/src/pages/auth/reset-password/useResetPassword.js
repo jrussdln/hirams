@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AuthAPI from "../../../api/endpoints/auth.api.js";
-import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../constants/form-validation/messages.js";
 
 export default function useResetPassword() {
   const navigate = useNavigate();
@@ -98,7 +98,7 @@ export default function useResetPassword() {
     }
 
     setLoading(true);
-    setInfo("Processing your request…");
+    setInfo(M.TOAST.processingRequest);
 
     try {
       await AuthAPI.resetPassword({
@@ -110,7 +110,7 @@ export default function useResetPassword() {
       setTimeout(() => navigate("/"), 3000);
     } catch (error) {
       if (error.status === 400 || error.status === 422) {
-        setError("This reset link has expired. Please request a new one.");
+        setError(M.AUTH.resetLinkExpired);
       } else {
         setError(uiMessages.common.errorMessage);
       }

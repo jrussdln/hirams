@@ -1,8 +1,9 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { getItem } from "../../../../utils/storage/localStorage";
 function ArchiveModal({
   open,
@@ -65,7 +66,7 @@ function ArchiveModal({
 
     try {
       const userId = getItem("userId");
-      if (!userId) throw new Error("User ID missing.");
+      if (!userId) throw new Error(M.PAGE.missingUserId);
 
       await withSpinner(entity, () =>
         archiveAction(transactionId, {

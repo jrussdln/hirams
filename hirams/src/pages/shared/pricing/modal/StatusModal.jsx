@@ -1,9 +1,10 @@
+import { UI_LIMITS } from "../../../../constants/form-validation/char-length.js";
 import React, { useState, useMemo } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import { getItem } from "../../../../utils/storage/localStorage.js";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { showSwal } from "../../../../utils/helpers/swal.jsx";
+import { showSwal } from "../../../../components/ui/swal";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import {
@@ -292,7 +293,7 @@ function StatusModal({
                   fullWidth
                   value={strDeliveryPlace}
                   onChange={(e) => setStrDeliveryPlace(e.target.value)}
-                  inputProps={{ maxLength: 70 }}
+                  inputProps={{ maxLength: UI_LIMITS.deliveryPlace }}
                   multiline
                   minRows={2}
                   sx={{

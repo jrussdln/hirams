@@ -11,7 +11,7 @@ import TooltipContainer from "../../../../components/layouts/tooltip/TooltipCont
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import JevAPI from "../../../../api/endpoints/jev.api.js";
 import useJEVBalance from "../../../../hooks/useJEVBalance.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 
 const useColors = (c) => ({
   border: c.slate.border,

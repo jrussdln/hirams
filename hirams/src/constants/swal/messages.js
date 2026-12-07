@@ -1,4 +1,4 @@
-import getThemeColors from "../style/getThemeColors";
+import getThemeColors from "../../utils/style/getThemeColors";
 
 // SweetAlert renders outside MUI entirely, so its button colours are
 // mode-INDEPENDENT by design — see the `swal` group in getThemeColors.

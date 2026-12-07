@@ -22,7 +22,7 @@ import PricingAPI from "../../../../api/endpoints/pricing.api.js";
 
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
 import echo from "../../../../lib/echo.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { fmtPHP, fmtQty } from "../../../../utils/formatters/formatter.js";
 import { calculateItemTax } from "../../../../utils/helpers/calculateTax.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";

@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect, useCallback } from "react";
 import { useTheme } from "@mui/material/styles";
 import { Box, Typography, IconButton, Divider, Skeleton } from "@mui/material";
@@ -247,7 +248,7 @@ export default function ManagePOVoucherModal({
         const vs = linkedPOs.find(
           (x) => Number(x.nPurchaseOrderId) === Number(po.nPurchaseOrderId),
         );
-        if (!vs?.nVoucherSupplierId) throw new Error("Link not found");
+        if (!vs?.nVoucherSupplierId) throw new Error(M.PAGE.linkNotFound);
         await VoucherSupplierAPI.delete(vs.nVoucherSupplierId);
         setLinkedVoucher(null);
         setView(VIEW.MAIN);

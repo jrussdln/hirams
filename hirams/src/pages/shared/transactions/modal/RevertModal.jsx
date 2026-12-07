@@ -3,9 +3,9 @@ import { useTheme } from "@mui/material";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { getItem } from "../../../../utils/storage/localStorage.js";
-import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
+import { UI_MESSAGES as uiMessages , VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ── Theme Mapping — only tokens THIS component actually uses ──────────────────
@@ -96,7 +96,7 @@ function RevertModal({
   const buildRequest = () => {
     const user = getItem("user", {});
     const userId = user?.nUserId;
-    if (!userId) throw new Error("User ID missing.");
+    if (!userId) throw new Error(M.PAGE.missingUserId);
     const revertTo = isManagement
       ? selectedRevertTo || defaultRevertTo
       : getPreviousStatus(currentStatus, statusMapping);

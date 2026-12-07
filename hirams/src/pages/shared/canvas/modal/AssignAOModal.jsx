@@ -4,7 +4,7 @@ import ModalContainer from "../../../../components/layouts/modal/ModalContainer.
 import AssignAOModalContent from "../../../../components/ui/content/AssignAOModalContent.jsx";
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import { getPhilippinesTime } from "../../../../utils/helpers/timeZone.js";
 import { getDueDateColor } from "../../../../utils/helpers/dueDateColor";
 import { getItem } from "../../../../utils/storage/localStorage.js";

@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
@@ -86,19 +87,19 @@ export default function ScanSerialNumberModal({
     const text = String(raw ?? "").trim();
     if (!text) return;
     if (serials.includes(text)) {
-      setError(`"${text}" is already in the list.`);
+      setError(M.PURCHASING.serialAlreadyListed(text));
       return;
     }
     if (max > 0 && serials.length >= max) {
-      setError(`Quantity limit reached — ${max} serial number(s) on this line.`);
+      setError(M.PURCHASING.serialQtyLimit(max));
       return;
     }
     if (denyValues.includes(text)) {
-      setError(`"${text}" is already recorded for this item.`);
+      setError(M.PURCHASING.serialAlreadyRecorded(text));
       return;
     }
     if (allowedValues.length > 0 && !allowedValues.includes(text)) {
-      setError("This S/N was not part of the received items.");
+      setError(M.PURCHASING.snNotReceived);
       return;
     }
     setError("");
@@ -136,7 +137,7 @@ export default function ScanSerialNumberModal({
       )
       .catch(() => {
         setError(
-          "Could not access the camera. Check permissions and try again.",
+          M.PURCHASING.cameraAccess,
         );
         setCameraOn(false);
       });

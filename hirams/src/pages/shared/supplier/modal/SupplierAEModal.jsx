@@ -1,6 +1,7 @@
+import { CHAR_LENGTH as CL } from "../../../../constants/form-validation/char-length.js";
 import React, { useState, useEffect } from "react";
 import SupplierAPI from "../../../../api/endpoints/supplier.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { validateFormData } from "../../../../utils/form/validation.js";
 import {
   formatTIN,
@@ -130,7 +131,7 @@ function SupplierAEModal({
       <FormGrid
         fields={[
           { label: "Supplier Name", name: "fullName", xs: 12 },
-          { label: "Nickname", name: "nickname", xs: 6, maxLength: 50 },
+          { label: "Nickname", name: "nickname", xs: 6, maxLength: CL.SUPPLIER.nickname },
           {
             label: "TIN",
             name: "tin",

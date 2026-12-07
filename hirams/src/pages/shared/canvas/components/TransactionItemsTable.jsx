@@ -19,7 +19,7 @@ import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { Edit, Delete } from "@mui/icons-material";
 import BaseButton from "../../../../components/ui/form/BaseButton";
 import DataTable from "../../../../components/ui/form/DataTable";
-import DotSpinner from "../../../../components/ui/loader/DotSpinner";
+import Loader from "../../../../components/ui/loader/Loader";
 import PurchaseOptionRow from "./PurchaseOptionsRow";
 import CompareView from "./CompareView";
 import { TransactionItemsTableSkeleton } from "./Skeleton";
@@ -1519,7 +1519,7 @@ function TransactionItemsTable({
                     alignItems: "center",
                   }}
                 >
-                  <DotSpinner />
+                  <Loader />
                 </Box>
               ) : item.purchaseOptions.length === 0 ? (
                 <Box

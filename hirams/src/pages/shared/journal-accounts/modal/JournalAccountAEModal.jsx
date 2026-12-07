@@ -1,3 +1,5 @@
+import { CHAR_LENGTH as CL } from "../../../../constants/form-validation/char-length.js";
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect, useMemo } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import {
@@ -20,7 +22,7 @@ import {
   LinkOffOutlined,
 } from "@mui/icons-material";
 import JournalAccountAPI from "../../../../api/endpoints/journal-account.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
@@ -503,9 +505,9 @@ function JournalAccountAEModal({ open, onClose, initialData = null, onSaved }) {
     const newErrors = {};
 
     if (!formData.accountName.trim()) {
-      newErrors.accountName = "Name is required.";
-    } else if (formData.accountName.length > 50) {
-      newErrors.accountName = "Name must not exceed 50 characters.";
+      newErrors.accountName = M.PAGE.nameRequired;
+    } else if (formData.accountName.length > CL.JOURNAL_ACCOUNT.accountName) {
+      newErrors.accountName = M.PAGE.nameMaxLength("Name", CL.JOURNAL_ACCOUNT.accountName);
     }
 
     setErrors(newErrors);

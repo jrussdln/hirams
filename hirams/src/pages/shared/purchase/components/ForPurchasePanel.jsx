@@ -1,6 +1,6 @@
 import React from "react";
 import { Alert } from "@mui/material";
-import { PurchasePageSkeleton } from "../../../../components/ui/loader/Skeleton";
+import { PurchasePageSkeleton } from "../../../../components/ui/loader/skeleton";
 import CompareView from "../../canvas/components/CompareView";
 import TransactionItemsTable from "../../canvas/components/TransactionItemsTable";
 

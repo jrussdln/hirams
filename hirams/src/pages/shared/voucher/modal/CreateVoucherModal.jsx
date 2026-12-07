@@ -1,3 +1,4 @@
+import { VALIDATION_MESSAGES as M } from "../../../../constants/form-validation/messages.js";
 import React, { useState, useEffect, useMemo } from "react";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
@@ -5,7 +6,7 @@ import CompanyAPI from "../../../../api/endpoints/company.api.js";
 import AssigneeAPI from "../../../../api/endpoints/assignee.api.js";
 import VoucherAPI from "../../../../api/endpoints/voucher.api.js";
 import VoucherAssigneeAPI from "../../../../api/endpoints/voucher-assignee.api.js";
-import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
+import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import { Box, Typography, CircularProgress, useTheme } from "@mui/material";
 import { PersonAdd, PersonSearch } from "@mui/icons-material";
 import {
@@ -269,9 +270,9 @@ function CreateVoucherModal({
   const validateAssignee = () => {
     const errs = {};
     if (!assigneeForm.strAssigneeName?.trim())
-      errs.strAssigneeName = "Assignee name is required";
+      errs.strAssigneeName = M.VOUCHER.assigneeNameRequired;
     if (!assigneeForm.strAssigneeNickName?.trim())
-      errs.strAssigneeNickName = "Nickname is required";
+      errs.strAssigneeNickName = M.VOUCHER.nicknameRequired;
     setAssigneeErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -317,22 +318,22 @@ function CreateVoucherModal({
   const validateVoucher = () => {
     const errs = {};
     if (!voucherForm.particular?.trim())
-      errs.particular = "Particular is required";
+      errs.particular = M.VOUCHER.particularRequired;
     if (!voucherForm.cPaymentTerms)
-      errs.cPaymentTerms = "Payment terms is required";
+      errs.cPaymentTerms = M.VOUCHER.paymentTermsRequired;
     if (!voucherForm.amount || Number(voucherForm.amount) <= 0)
-      errs.amount = "Amount must be greater than 0";
+      errs.amount = M.VOUCHER.amountPositive;
     if (!voucherForm.quantity || Number(voucherForm.quantity) <= 0)
-      errs.quantity = "Quantity must be greater than 0";
+      errs.quantity = M.VOUCHER.quantityPositive;
 
     // EWT is optional, but it can never be negative or exceed the line total.
     const ewt = Number(voucherForm.ewt || 0);
-    if (!Number.isFinite(ewt) || ewt < 0) errs.ewt = "EWT must be 0 or more";
+    if (!Number.isFinite(ewt) || ewt < 0) errs.ewt = M.VOUCHER.ewtNonNegative;
     else if (
       ewt >
       Number(voucherForm.amount || 0) * Number(voucherForm.quantity || 1)
     )
-      errs.ewt = "EWT cannot exceed the line total";
+      errs.ewt = M.VOUCHER.ewtExceedsLineTotal;
 
     setVoucherErrors(errs);
     return Object.keys(errs).length === 0;
@@ -379,7 +380,7 @@ function CreateVoucherModal({
       return;
     }
     if (!voucherForm.cPaymentTerms) {
-      setVoucherErrors({ cPaymentTerms: "Payment terms is required" });
+      setVoucherErrors({ cPaymentTerms: M.VOUCHER.paymentTermsRequired });
       return;
     }
     const entity = "Voucher";

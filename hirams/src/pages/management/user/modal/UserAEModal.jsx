@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import UserAPI from "../../../../api/endpoints/user.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import {
   validatePassword,
   validateConfirmPassword,

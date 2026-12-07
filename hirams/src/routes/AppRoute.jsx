@@ -4,7 +4,7 @@ import { buildRoleGroups } from "../hooks/useRoleBuilder.js";
 import useKeysLabels from "../hooks/useKeysLabels.js";
 import Layout from "../components/layouts/page";
 import ProtectedRoute from "./ProtectedRoute";
-import DotSpinner from "../components/ui/loader/DotSpinner";
+import Loader from "../components/ui/loader/Loader";
 import PageChunkErrorBoundary from "../components/ui/error-boundary/PageChunkErrorBoundary";
 import pageLoaders, { preloadRoute } from "./pageLoaders";
 import { useIdleLogout } from "../utils/auth/useIdleLogout.js";
@@ -354,7 +354,7 @@ export default function AppRoute() {
   if (mappingLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <DotSpinner size={15} gap={2} message={true} />
+        <Loader variant="page" size={15} gap={2} />
       </div>
     );
   }

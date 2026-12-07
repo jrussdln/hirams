@@ -3,7 +3,7 @@ import { Box, Typography, IconButton, Tooltip } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { Business, EditRounded } from "@mui/icons-material";
 import CompanyAPI from "../../../../api/endpoints/company.api.js";
-import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
 import { validateFormData } from "../../../../utils/form/validation.js";
 import {
   formatTIN,

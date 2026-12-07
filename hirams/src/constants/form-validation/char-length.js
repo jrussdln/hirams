@@ -213,4 +213,12 @@ export const CODE_FIELDS = new Set([
   "cCategory", // tblnotifications.cCategory
 ]);
 
+/**
+ * UI-only caps for fields whose DB column has no fixed length (longtext) or
+ * whose value is a code, so the limit cannot come from the schema.
+ */
+export const UI_LIMITS = {
+  deliveryPlace: 70, // Pricing StatusModal / UpdateDeliveryInfoModal "Place"
+};
+
 export default CHAR_LENGTH;
