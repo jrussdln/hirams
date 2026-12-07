@@ -18,7 +18,7 @@ import {
   DriveFileMoveOutlined,
   Link as LinkIcon,
 } from "@mui/icons-material";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 
 export default function AssigneeView({
   search,

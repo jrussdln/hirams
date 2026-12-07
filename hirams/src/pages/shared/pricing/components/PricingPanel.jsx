@@ -27,7 +27,7 @@ import { fmtPHP, fmtQty } from "../../../../utils/formatters/formatter.js";
 import { calculateItemTax } from "../../../../utils/helpers/calculateTax.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import CardStructure from "../../../../components/ui/structure/CardStructure.jsx";
-import { DEFAULT_FALLBACK } from "../../../../constants/tableDataFallbacks.js";
+import { DEFAULT_FALLBACK } from "../../../../constants/utility-pages/tableDataFallbacks.js";
 /* ──────────────────────────────────────────────────────────── */
 /* 🔧 LOCAL COLOR MAP — Prompt 1 pattern, only used tokens       */
 /* ──────────────────────────────────────────────────────────── */

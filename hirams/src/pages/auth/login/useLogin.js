@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import uiMessages from "../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
 import { saveMappings } from "../../../utils/storage/mappingCache.js";
 import { setItem, getItem } from "../../../utils/storage/localStorage.js";
 import AuthAPI from "../../../api/endpoints/auth.api.js";

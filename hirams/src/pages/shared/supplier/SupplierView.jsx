@@ -23,7 +23,7 @@ import InfoSupplierModal from "./modal/InfoSupplierModal";
 import RecordConnectionModal from "./modal/RecordConnectionModal";
 import DeleteVerificationModal from "../transactions/modal/DeleteVerificationModal";
 import getThemeColors from "../../../utils/style/getThemeColors";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 
 const useColors = (c) => ({
   activeBg: c.green.bg,

@@ -10,7 +10,7 @@ import CreateVoucherModal from "./modal/CreateVoucherModal";
 import VoucherAPI from "../../../api/endpoints/voucher.api.js";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import icons from "../../../utils/style/iconFormatStyles";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 import { Tooltip } from "@mui/material";
 import PersonIcon from "@mui/icons-material/PersonOutline";
 import EventIcon from "@mui/icons-material/Event";

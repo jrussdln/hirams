@@ -12,7 +12,7 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { fmtDate, fmtPHP } from "../../../utils/formatters/formatter.js";
 import { getDueDateColor } from "../../../utils/helpers/dueDateColor";
 import { ewtOfOption } from "../../../utils/helpers/calculateEWT.js";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 import { getItem, setItem, removeItem, hasItem } from "../../../utils/storage/localStorage";
 
 const mapSuppliers = (suppliers) =>

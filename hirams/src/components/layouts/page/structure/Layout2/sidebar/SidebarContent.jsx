@@ -9,7 +9,7 @@ import SidebarItem from "./SidebarItem";
 import SidebarSectionSkeleton from "../sidebar-content/skeleton/SidebarSectionSkeleton";
 import SectionHeader from "../sidebar-content/SectionHeader";
 import useSectionToggle from "../sidebar-content/useSectionToggle";
-import { SECTION_LABELS, SECTION_ROUTES } from "../../../../../../constants/navigations";
+import { SECTION_LABELS, SECTION_ROUTES } from "../../../../../../constants/utility-pages/navigations";
 import { Box } from "@mui/material";
 
 import { buildNavItems } from "../sidebar-content/BuildNavItems";
@@ -64,7 +64,7 @@ const SidebarContent = ({
   // The section group the current route belongs to — drives the group-level
   // auto-open (a collapsed MANAGEMENT / TRANSACTION / … uncollapses when the
   // app lands on one of its pages). Exact pathname match, same lists as the
-  // per-nav highlight memberships (SECTION_ROUTES in constants/navigations).
+  // per-nav highlight memberships (SECTION_ROUTES in constants/utility-pages/navigations).
   const { pathname } = useLocation();
   const activeSection =
     Object.entries(SECTION_ROUTES).find(

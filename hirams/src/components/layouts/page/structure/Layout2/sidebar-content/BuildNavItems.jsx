@@ -3,7 +3,7 @@ import BusinessIcon from "@mui/icons-material/Business";
 import LocalAtmIcon from "@mui/icons-material/LocalAtm";
 import AccountBalanceWalletIcon from "@mui/icons-material/AccountBalanceWallet";
 
-import { SECTION_LABELS } from "../../../../../../constants/navigations";
+import { SECTION_LABELS } from "../../../../../../constants/utility-pages/navigations";
 
 import UserNavSection from "./navigations/UserNav";
 import ClientNavSection from "./navigations/ClientNav";

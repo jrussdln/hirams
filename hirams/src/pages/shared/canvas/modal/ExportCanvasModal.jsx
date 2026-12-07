@@ -4,7 +4,7 @@ import { useTheme } from "@mui/material/styles";
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer";
 import { Box, Typography, TextField, InputAdornment } from "@mui/material";
 import { Percent, TrendingUp, Visibility } from "@mui/icons-material";
-import uiMessages from "../../../../utils/helpers/uiMessages";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ─────────────────────────────────────────────────────────────────────

@@ -14,9 +14,9 @@ import AuthAlert from "../../../components/ui/auth/AuthAlert";
 import PrivacyBanner from "../../../components/ui/auth/PrivacyBanner";
 import DotSpinner from "../../../components/ui/loader/DotSpinner";
 import getThemeColors from "../../../utils/style/getThemeColors";
-import uiMessages from "../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
 import { getItem, setItem } from "../../../utils/storage/localStorage.js";
-import { DATA_PRIVACY_ENABLED } from "../../../constants/dataPrivacyText";
+import { DATA_PRIVACY_ENABLED } from "../../../constants/utility-pages/dataPrivacyText";
 
 // ── Component-specific color map: ONLY tokens this component uses ──
 const useColors = (c) => ({

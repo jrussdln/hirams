@@ -11,7 +11,7 @@ import { Add, Edit, Delete, HowToReg, PersonOff, PersonAdd, Phone, Email } from 
 import MediaRoute from "../../../routes/MediaRoute";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../utils/style/getThemeColors"; // ✅ FIXED PATH
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 
 // ─────────────────────────────────────────────────────────────────────
 // LOCAL COLOR MAP — only tokens this component actually uses

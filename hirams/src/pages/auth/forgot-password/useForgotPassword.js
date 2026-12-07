@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthAPI from "../../../api/endpoints/auth.api.js";
-import uiMessages from "../../../utils/helpers/uiMessages";
+import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
 
 export default function useForgotPassword() {
   const navigate = useNavigate();

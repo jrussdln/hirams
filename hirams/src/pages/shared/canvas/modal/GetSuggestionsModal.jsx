@@ -19,7 +19,7 @@ import EwtTypeField from "../../../../components/ui/form/EwtTypeField.jsx";
 import useMapping from "../../../../hooks/useMapping.js";
 import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
 import { validateFormData } from "../../../../utils/form/validation.js";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import { fmtDate } from "../../../../utils/formatters/formatter.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 

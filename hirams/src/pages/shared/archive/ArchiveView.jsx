@@ -16,7 +16,7 @@ import ArchiveModal from "./modal/ArchiveModal";
 import useArchive from "./useArchive";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import OfficerCell from "../transactions/components/OfficerCell";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 
 // ─────────────────────────────────────────────────────────────────────
 // LOCAL COLOR MAP — consistent with BankModal & ContactModal pattern

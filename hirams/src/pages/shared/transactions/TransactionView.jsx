@@ -18,7 +18,7 @@ import OfficerCell from "./components/OfficerCell";
 import PriceChangeRequestModal from "./modal/PriceChangeRequestModal";
 import PurchaseOptionAPI from "../../../api/endpoints/purchase-option.api";
 import { getDueDateColor } from "../../../utils/helpers/dueDateColor";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 import { Box, Typography, useTheme, Tooltip, IconButton, Badge } from "@mui/material";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import {

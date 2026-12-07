@@ -10,7 +10,7 @@ import DeleteVerificationModal from "../../shared/transactions/modal/DeleteVerif
 import { Add, Edit, Delete, Phone, Email, DriveFileMoveOutlined, Link as LinkIcon } from "@mui/icons-material";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../utils/style/getThemeColors";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 
 // ─────────────────────────────────────────────────────────────────────
 // LOCAL COLOR MAP — only tokens THIS component actually uses

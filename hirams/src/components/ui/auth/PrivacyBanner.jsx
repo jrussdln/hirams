@@ -14,7 +14,7 @@ import {
   SYSTEM_NAME,
   privacyStatement,
   termsAndConditions,
-} from "../../../constants/dataPrivacyText";
+} from "../../../constants/utility-pages/dataPrivacyText";
 
 // ── Component-specific color map: ONLY tokens this component uses ──
 const useColors = (c) => ({

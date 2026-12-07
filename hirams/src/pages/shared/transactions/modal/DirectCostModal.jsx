@@ -19,7 +19,7 @@ import DirectCostOptionAPI from "../../../../api/endpoints/direct-cost-option.ap
 import TransacVerificationModalContent from "../../../../components/ui/content/TransacVerificationModalContent.jsx";
 import Toast from "../../../../components/ui/banner/Toast.jsx";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
-import uiMessages from "../../../../utils/helpers/uiMessages";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 import { getItem, setItem } from "../../../../utils/storage/localStorage.js";
 

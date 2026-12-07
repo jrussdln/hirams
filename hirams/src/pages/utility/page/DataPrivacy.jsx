@@ -20,7 +20,7 @@ import {
   termsPoints,
   privacyNotice,
   acceptanceNote,
-} from "../../../constants/dataPrivacyText";
+} from "../../../constants/utility-pages/dataPrivacyText";
 
 // â”€â”€ Component-specific color map: ONLY tokens this component uses â”€â”€
 const useColors = (c) => ({

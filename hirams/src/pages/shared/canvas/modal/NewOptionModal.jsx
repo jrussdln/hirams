@@ -10,7 +10,7 @@ import PurchaseOptionAPI from "../../../../api/endpoints/purchase-option.api.js"
 import SupplierContactField from "./SupplierContactField.jsx";
 import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
 import { validateFormData } from "../../../../utils/form/validation.js";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import useMapping from "../../../../hooks/useMapping.js";
 
 const initialFormData = {

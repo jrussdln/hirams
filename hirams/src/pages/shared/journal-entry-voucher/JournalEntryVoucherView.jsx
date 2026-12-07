@@ -15,7 +15,7 @@ import { NO_TYPE_CODE } from "./useJournalEntryVoucher";
 import getThemeColors from "../../../utils/style/getThemeColors.js";
 import { JEV_CONFIRM_STYLES } from "../../../utils/style/sharedConfirmStyles.jsx";
 import icons from "../../../utils/style/iconFormatStyles";
-import { DEFAULT_FALLBACK } from "../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../constants/utility-pages/tableDataFallbacks";
 import { Box, Tooltip } from "@mui/material";
 import PersonIcon from "@mui/icons-material/PersonOutline";
 import EventIcon from "@mui/icons-material/Event";

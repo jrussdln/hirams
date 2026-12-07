@@ -15,7 +15,7 @@ import DeleteVerificationModal from "../../../transactions/modal/DeleteVerificat
 import Toast from "../../../../../components/ui/banner/Toast.jsx";
 import getThemeColors from "../../../../../utils/style/getThemeColors";
 import useSupplierContact from "./useSupplierContact";
-import { DEFAULT_FALLBACK } from "../../../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../../../constants/utility-pages/tableDataFallbacks";
 
 export default function SupplierContactView() {
   const theme = useTheme();

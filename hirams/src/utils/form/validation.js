@@ -1,72 +1,79 @@
 // ✅ Centralized validation utility
+import { VALIDATION_MESSAGES as M } from "../../constants/form-validation/messages.js";
+import {
+  CHAR_LENGTH,
+  CODE_FIELDS,
+} from "../../constants/form-validation/char-length.js";
 
 export const VALIDATION_RULES = {
   USER: {
-    firstName: { required: true, message: "First Name is required" },
-    lastName: { required: true, message: "Last Name is required" },
-    nickname: { required: true, message: "Nickname is required" },
-    type: { required: true, message: "Type is required" },
-    sex: { required: true, message: "Sex is required" },
-    sex: { required: true, message: "Sex is required" },
+    firstName: { required: true, message: M.user.firstName },
+    lastName: { required: true, message: M.user.lastName },
+    nickname: { required: true, message: M.user.nickname },
+    type: { required: true, message: M.user.type },
+    sex: { required: true, message: M.user.sex },
     phoneNumber: {
       required: true,
       validator: (value) => {
         const digits = value.replace(/\D/g, "");
         return /^09\d{9}$/.test(digits);
       },
-      message: "Phone Number must start with 09 and be 11 digits",
+      message: M.common.phoneNumber,
     },
-    username: { required: true, message: "Username is required" },
+    username: { required: true, message: M.user.username },
     email: {
       required: true,
       validator: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-      message: "Please enter a valid email address",
+      message: M.common.validEmail,
     },
     password: {
       required: true,
       validator: (value) => {
-        if (!value) return "Password is required";
+        if (!value) return M.user.passwordRequired;
 
         const missing = [];
 
-        if (value.length < 8) missing.push("8 characters");
-        if (!/[A-Z]/.test(value)) missing.push("uppercase");
-        if (!/[a-z]/.test(value)) missing.push("lowercase");
-        if (!/[0-9]/.test(value)) missing.push("number");
+        if (value.length < 8) missing.push(M.common.passwordRequirement.length);
+        if (!/[A-Z]/.test(value))
+          missing.push(M.common.passwordRequirement.uppercase);
+        if (!/[a-z]/.test(value))
+          missing.push(M.common.passwordRequirement.lowercase);
+        if (!/[0-9]/.test(value))
+          missing.push(M.common.passwordRequirement.number);
         if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(value))
-          missing.push("special character");
+          missing.push(M.common.passwordRequirement.special);
 
         if (missing.length === 0) return true;
 
-        return `Password needs: ${missing.join(", ")}`;
+        return M.common.passwordNeeds(missing);
       },
-      message: "Invalid password",
+      message: M.common.invalidPassword,
     },
     cpassword: {
       required: false,
-      message: "Please confirm your password",
+      message: M.user.confirmPassword,
     },
   },
 
   USER_EDIT: {
-    firstName: { required: true, message: "First Name is required" },
-    lastName: { required: true, message: "Last Name is required" },
-    nickname: { required: true, message: "Nickname is required" },
-    type: { required: true, message: "Type is required" },
-    sex: { required: true, message: "Sex is required" },
+    firstName: { required: true, message: M.user.firstName },
+    lastName: { required: true, message: M.user.lastName },
+    nickname: { required: true, message: M.user.nickname },
+    type: { required: true, message: M.user.type },
+    sex: { required: true, message: M.user.sex },
     phoneNumber: {
       required: true,
       validator: (value) => {
         const digits = value.replace(/\D/g, "");
         return /^09\d{9}$/.test(digits);
       },
-      message: "Phone Number must start with 09 and be 11 digits",
+      message: M.common.phoneNumber,
     },
-    username: { required: true, message: "Username is required" },
+    username: { required: true, message: M.user.username },
     email: {
       required: true,
       validator: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-      message: "Please enter a valid email address",
+      message: M.common.validEmail,
     },
     password: {
       required: false,
@@ -75,26 +82,27 @@ export const VALIDATION_RULES = {
 
         const missing = [];
 
-        if (value.length < 8) missing.push("8 characters");
-        if (!/[0-9]/.test(value)) missing.push("number");
+        if (value.length < 8) missing.push(M.common.passwordRequirement.length);
+        if (!/[0-9]/.test(value))
+          missing.push(M.common.passwordRequirement.number);
         if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(value))
-          missing.push("special character");
+          missing.push(M.common.passwordRequirement.special);
 
         if (missing.length === 0) return true;
 
-        return `Password needs: ${missing.join(", ")}`;
+        return M.common.passwordNeeds(missing);
       },
-      message: "Invalid password",
+      message: M.common.invalidPassword,
     },
     cpassword: {
       required: false,
-      message: "Please confirm your password",
+      message: M.user.confirmPassword,
     },
   },
 
   CLIENT: {
-    clientName: { required: true, message: "Client Name is required" },
-    nickname: { required: true, message: "Nickname is required" },
+    clientName: { required: true, message: M.client.clientName },
+    nickname: { required: true, message: M.user.nickname },
 
     tin: {
       required: false,
@@ -105,7 +113,7 @@ export const VALIDATION_RULES = {
           digits.length === 0 || (digits.length >= 9 && digits.length <= 14)
         );
       },
-      message: "TIN must be 9 – 14 digits",
+      message: M.common.tin,
     },
 
     contactNumber: {
@@ -116,8 +124,7 @@ export const VALIDATION_RULES = {
         // Must be exactly 11 digits and start with 09
         return digits.length === 0 || /^09\d{9}$/.test(digits);
       },
-      message:
-        "Contact Number must start with 09 and be 11 digits (e.g., 0912-345-6789)",
+      message: M.client.contactNumber,
     },
 
     address: { required: false },
@@ -126,8 +133,8 @@ export const VALIDATION_RULES = {
   },
 
   COMPANY: {
-    name: { required: true, message: "Company Name is required" },
-    nickname: { required: true, message: "Company Nickname is required" },
+    name: { required: true, message: M.company.name },
+    nickname: { required: true, message: M.company.nickname },
     tin: {
       required: false,
       validator: (value) => {
@@ -136,12 +143,12 @@ export const VALIDATION_RULES = {
           digits.length === 0 || (digits.length >= 9 && digits.length <= 14)
         );
       },
-      message: "TIN must be 9 – 14 digits",
+      message: M.common.tin,
     },
     email: {
       required: true,
       validator: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-      message: "Please enter a valid email address",
+      message: M.common.validEmail,
     },
     phone: {
       required: true,
@@ -149,20 +156,20 @@ export const VALIDATION_RULES = {
         const digits = value.replace(/\D/g, "");
         return /^09\d{9}$/.test(digits);
       },
-      message:
-        "Phone Number must start with 09 and be 11 digits (e.g., 0912-345-6789)",
+      message: M.company.phone,
     },
     address: { required: false },
     vat: { required: false },
     ewt: { required: false },
   },
+
   SUPPLIER: {
-    fullName: { required: true, message: "Supplier Name is required" },
+    fullName: { required: true, message: M.supplier.fullName },
     nickname: {
       required: true,
-      message: "Supplier Nickname is required",
+      message: M.supplier.nickname,
       validator: (value) =>
-        value.length <= 50 ? true : "Nickname must not exceed 50 characters",
+        value.length <= 50 ? true : M.supplier.nicknameMaxLength,
       maxLength: 50,
     },
     tin: {
@@ -174,13 +181,13 @@ export const VALIDATION_RULES = {
           digits.length === 0 || (digits.length >= 9 && digits.length <= 14)
         );
       },
-      message: "TIN must be 9 – 14 digits",
+      message: M.common.tin,
     },
     address: { required: false },
   },
 
   CONTACT_SUPPLIER: {
-    strName: { required: true, message: "Name is required" },
+    strName: { required: true, message: M.contactSupplier.strName },
     strNumber: {
       required: true,
       validator: (value) => {
@@ -189,8 +196,7 @@ export const VALIDATION_RULES = {
         // Must be exactly 11 digits and start with 09
         return /^09\d{9}$/.test(digits);
       },
-      message:
-        "Number must start with 09 and be 11 digits (e.g., 0912-345-6789)",
+      message: M.contactSupplier.strNumber,
     },
     strPosition: { required: false },
     strDepartment: { required: false },
@@ -199,11 +205,11 @@ export const VALIDATION_RULES = {
   BANK_SUPPLIER: {
     strBankName: {
       required: true,
-      message: "Bank Name is required",
+      message: M.bankSupplier.strBankName,
     },
     strAccountName: {
       required: true,
-      message: "Account Name is required",
+      message: M.bankSupplier.strAccountName,
     },
     strAccountNumber: {
       required: true,
@@ -213,7 +219,7 @@ export const VALIDATION_RULES = {
         // Accept 10-16 digits (more flexible range for different banks)
         return /^\d{10,16}$/.test(digits);
       },
-      message: "Account Number must be 10–16 digits",
+      message: M.bankSupplier.strAccountNumber,
     },
   },
 
@@ -221,41 +227,41 @@ export const VALIDATION_RULES = {
     // --- Step 0 : Basic Info ---
     strCode: {
       required: true,
-      message: "Transaction Code is required",
+      message: M.transaction.strCode,
     },
     nCompanyId: {
       required: true,
-      message: "Company is required",
+      message: M.transaction.nCompanyId,
     },
     nClientId: {
       required: true,
-      message: "Client is required",
+      message: M.transaction.nClientId,
     },
     strOfficeName: {
       required: false,
-      message: "Office is required",
+      message: M.transaction.strOfficeName,
     },
     strOfficeNickName: {
       required: false,
-      message: "Office Nickname is required",
+      message: M.transaction.strOfficeNickName,
     },
 
     // --- Step 1 : Procurement ---
     strTitle: {
       required: true,
-      message: "Title is required",
+      message: M.transaction.strTitle,
     },
     cItemType: {
       required: true,
-      message: "Item Type is required",
+      message: M.transaction.cItemType,
     },
     cProcMode: {
       required: true,
-      message: "Procurement Mode is required",
+      message: M.transaction.cProcMode,
     },
     cProcSource: {
       required: true,
-      message: "Procurement Source is required",
+      message: M.transaction.cProcSource,
     },
     strRefNumber: {
       required: false,
@@ -266,7 +272,7 @@ export const VALIDATION_RULES = {
         if (!value) return true;
         return !isNaN(value) && Number(value) >= 0;
       },
-      message: "Total ABC must be a valid number",
+      message: M.transaction.dTotalABC,
     },
 
     // --- Step 2 : Schedule ---
@@ -297,29 +303,29 @@ export const VALIDATION_RULES = {
   },
 
   TRANSACTION_ITEM: {
-    name: { required: true, message: "Item Name is required" },
+    name: { required: true, message: M.transactionItem.name },
     specs: {
       required: true,
-      message: "Specifications are required",
+      message: M.common.specifications,
       isHtml: true,
     },
-    qty: { required: true, message: "Quantity is required" },
-    uom: { required: true, message: "UOM is required" },
-    abc: { required: false, message: "Total ABC is required" },
+    qty: { required: true, message: M.common.quantity },
+    uom: { required: true, message: M.common.uom },
+    abc: { required: false, message: M.transactionItem.abc },
   },
 
   TRANSACTION_OPTION: {
-    nSupplierId: { required: true, message: "Supplier is required" },
+    nSupplierId: { required: true, message: M.transactionOption.nSupplierId },
     specs: {
       required: true,
-      message: "Specifications are required",
+      message: M.common.specifications,
       isHtml: true,
     },
-    quantity: { required: true, message: "Quantity is required" },
-    uom: { required: true, message: "UOM is required" },
-    brand: { required: true, message: "Brand is required" },
-    model: { required: true, message: "Model is required" },
-    unitPrice: { required: true, message: "Unit Price is required" },
+    quantity: { required: true, message: M.common.quantity },
+    uom: { required: true, message: M.common.uom },
+    brand: { required: true, message: M.transactionOption.brand },
+    model: { required: true, message: M.transactionOption.model },
+    unitPrice: { required: true, message: M.transactionOption.unitPrice },
   },
 };
 
@@ -331,11 +337,23 @@ export const stripHtml = (html) => {
   return div.textContent || div.innerText || "";
 };
 
+// Prefer the human-readable label from the required message
+// (e.g. "First Name is required" -> "First Name"), fall back to the field key.
+const labelFor = (field, rule) =>
+  rule.message?.match(/^(.+?) is required\.?$/i)?.[1] ||
+  M.common.fieldLabels[field] ||
+  field;
+
 export const validateFormData = (formData, formType) => {
   const rules = VALIDATION_RULES[formType];
   const errors = {};
 
   if (!rules) return errors;
+
+  // USER_EDIT shares the USER column lengths; an explicit rule.maxLength
+  // (set by a form field) always wins over the schema reference.
+  const lengths =
+    CHAR_LENGTH[formType] ?? CHAR_LENGTH[formType.replace(/_EDIT$/, "")];
 
   for (const [field, rule] of Object.entries(rules)) {
     let valueRaw = formData[field]?.toString().trim();
@@ -345,7 +363,14 @@ export const validateFormData = (formData, formType) => {
 
     // Required field check
     if (rule.required && !value) {
-      errors[field] = rule.message || `${field} is required`;
+      errors[field] = rule.message || M.common.fieldRequired(field);
+      continue;
+    }
+
+    // Character limit check (schema default, overridable per rule)
+    const max = rule.maxLength ?? lengths?.[field];
+    if (max && value && !CODE_FIELDS.has(field) && value.length > max) {
+      errors[field] = M.common.maxLength(labelFor(field, rule), max);
       continue;
     }
 
@@ -359,7 +384,7 @@ export const validateFormData = (formData, formType) => {
       }
       // If validator returns false, use the default message
       else if (result === false) {
-        errors[field] = rule.message || `${field} is invalid`;
+        errors[field] = rule.message || M.common.fieldInvalid(field);
       }
       // If validator returns true, no error
     }

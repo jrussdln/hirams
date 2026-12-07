@@ -5,7 +5,7 @@ import TransacRemarksModalContent from "../../../../components/ui/content/Transa
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
 import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
 import { getItem } from "../../../../utils/storage/localStorage.js";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ── Theme Mapping — only tokens THIS component actually uses ──────────────────

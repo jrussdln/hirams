@@ -11,7 +11,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../utils/style/getThemeColors";
-import { FALLBACK_PRINT_LAYOUT } from "../../../constants/defaultPrintLayout.js";
+import { FALLBACK_PRINT_LAYOUT } from "../../../constants/print-preview/defaultPrintLayout.js";
 import PageRightPanel from "../panel/PageRightPanel";
 import CloseIcon from "@mui/icons-material/Close";
 import PrintOutlined from "@mui/icons-material/PrintOutlined";

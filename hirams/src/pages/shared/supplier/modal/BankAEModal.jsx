@@ -4,7 +4,6 @@ import ModalContainer from "../../../../components/layouts/modal/ModalContainer"
 import SupplierBankAPI from "../../../../api/endpoints/supplier-bank.api.js";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
 import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
-import uiMessages from "../../../../utils/helpers/uiMessages";
 import { validateFormData } from "../../../../utils/form/validation";
 
 export default function BankAEModal({

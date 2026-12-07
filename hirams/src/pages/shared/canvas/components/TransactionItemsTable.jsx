@@ -54,7 +54,7 @@ import {
 } from "../../../../utils/formatters/formatter";
 import getThemeColors from "../../../../utils/style/getThemeColors";
 import ProgressBar from "../../../../components/ui/form/ProgressBar";
-import { DEFAULT_FALLBACK } from "../../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../../constants/utility-pages/tableDataFallbacks";
 // ─────────────────────────────────────────────────────────────────
 // INLINE COLOR MAP — per-file useColors pattern (PROMPT 1)
 // ─────────────────────────────────────────────────────────────────

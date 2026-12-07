@@ -13,7 +13,7 @@ import {
   validatePassword,
   validateConfirmPassword,
 } from "../../../utils/formatters/formatter.js";
-import uiMessages from "../../../utils/helpers/uiMessages";
+import { UI_MESSAGES as uiMessages } from "../../../constants/form-validation/messages.js";
 import Swal from "sweetalert2";
 
 export default function useRegister() {

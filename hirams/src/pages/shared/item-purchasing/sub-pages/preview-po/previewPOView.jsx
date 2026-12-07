@@ -6,7 +6,7 @@ import icons from "../../../../../utils/style/iconFormatStyles.jsx";
 import { fmtPHP, fmtQty } from "../../../../../utils/formatters/formatter.js";
 import { numberToWords } from "../../../../../utils/helpers/numberToWords.js";
 import PrintAreaStructure from "../../../../../components/ui/print-preview/PrintPreview.jsx";
-import { getPrintLayoutProps } from "../../../../../constants/defaultPrintLayout.js";
+import { getPrintLayoutProps } from "../../../../../constants/print-preview/defaultPrintLayout.js";
 import PrintPreviewPageFooter from "../../../../../components/ui/print-preview/PrintPreviewPageFooter.jsx";
 import EditableCell from "../../../../../components/ui/print-preview/EditableCell.jsx";
 import MediaRoute from "../../../../../routes/MediaRoute.jsx";

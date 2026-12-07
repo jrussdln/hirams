@@ -18,7 +18,7 @@ import {
   EditRounded,
   ManageAccountsOutlined,
 } from "@mui/icons-material";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import useKeysLabels from "../../../../hooks/useKeysLabels.js";
 import UserAPI from "../../../../api/endpoints/user.api.js";
 import AuthAPI from "../../../../api/endpoints/auth.api.js";

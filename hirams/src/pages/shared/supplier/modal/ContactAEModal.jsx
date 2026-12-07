@@ -10,7 +10,6 @@ import {
   phoneNoToDisplay,
 } from "../../../../utils/formatters/formatter.js";
 import { validateFormData } from "../../../../utils/form/validation";
-import uiMessages from "../../../../utils/helpers/uiMessages";
 import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
 
 const useColors = (c) => ({

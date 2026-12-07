@@ -11,7 +11,7 @@ import { getItem, setItem } from "../../../utils/storage/localStorage.js";
 import {
   COOKIE_NOTICE_ENABLED,
   cookieNotice,
-} from "../../../constants/dataPrivacyText";
+} from "../../../constants/utility-pages/dataPrivacyText";
 
 // Opens the full page in a new tab, using the same base path the router uses.
 const PRIVACY_URL = `${import.meta.env.BASE_URL}data-privacy`;

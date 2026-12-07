@@ -2,7 +2,7 @@ import React from "react";
 import { Box, Typography } from "@mui/material";
 import { fmtDate } from "../../../../../utils/formatters/formatter.js";
 import { getDueDateColor } from "../../../../../utils/helpers/dueDateColor.js";
-import { DEFAULT_FALLBACK } from "../../../../../constants/tableDataFallbacks.js";
+import { DEFAULT_FALLBACK } from "../../../../../constants/utility-pages/tableDataFallbacks.js";
 
 /**
  * The "Delivery: <date>" line under an item row.

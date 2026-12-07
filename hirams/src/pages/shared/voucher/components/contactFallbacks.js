@@ -1,4 +1,4 @@
-import { DEFAULT_FALLBACK } from "../../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../../constants/utility-pages/tableDataFallbacks";
 
 /**
  * The address and TIN lines of a contact block (a supplier or an

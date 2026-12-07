@@ -8,7 +8,7 @@ import {
 import ModalContainer from "../../../../components/layouts/modal/ModalContainer.jsx";
 import { validateFormData } from "../../../../utils/form/validation.js";
 import FormGrid from "../../../../components/ui/form/FormGrid.jsx";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import useKeysLabels from "../../../../hooks/useKeysLabels.js";
 function UserAEModal({
   open,

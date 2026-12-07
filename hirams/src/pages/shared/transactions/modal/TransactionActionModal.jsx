@@ -4,7 +4,7 @@ import ModalContainer from "../../../../components/layouts/modal/ModalContainer.
 import TransacRemarksModalContent from "../../../../components/ui/content/TransacRemarksModalContent.jsx";
 import TransactionAPI from "../../../../api/endpoints/transaction.api.js";
 import { showSwal, withSpinner } from "../../../../utils/helpers/swal.jsx";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import { getItem } from "../../../../utils/storage/localStorage.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 

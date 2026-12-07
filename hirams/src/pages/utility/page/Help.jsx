@@ -11,7 +11,7 @@ import CustomSearchField from "../../../components/ui/form/SearchField";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import getThemeColors from "../../../utils/style/getThemeColors";
 import icons from "../../../utils/style/iconFormatStyles";
-import { SECTIONS } from "../../../constants/helpSections";
+import { SECTIONS } from "../../../constants/utility-pages/helpSections";
 
 // â”€â”€ Local Color Map â€” only tokens used in this component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const useColors = (c) => ({

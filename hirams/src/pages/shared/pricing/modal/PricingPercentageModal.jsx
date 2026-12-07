@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import { Percent, TrendingUp, TrendingDown } from "@mui/icons-material";
 import { showSwal, withSpinner } from "../../../../utils/helpers/swal";
-import uiMessages from "../../../../utils/helpers/uiMessages";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
 // ─── CENTRALIZED THEME COLORS ────────────────────────────────────────────

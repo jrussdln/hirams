@@ -28,8 +28,8 @@ import {
 import { toCanvas } from "html-to-image";
 import { jsPDF } from "jspdf";
 import { getFontEmbedCSS } from "../../../utils/print/getFontEmbedCSS.js";
-import { FALLBACK_PRINT_LAYOUT } from "../../../constants/defaultPrintLayout.js";
-import { DEFAULT_CUSTOM_MARGINS } from "../../../constants/customPrintMargins.js";
+import { FALLBACK_PRINT_LAYOUT } from "../../../constants/print-preview/defaultPrintLayout.js";
+import { DEFAULT_CUSTOM_MARGINS } from "../../../constants/print-preview/customPrintMargins.js";
 
 export { EditableCell };
 

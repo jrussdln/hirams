@@ -1,4 +1,4 @@
-import { DEFAULT_FALLBACK } from "../../../../constants/tableDataFallbacks";
+import { DEFAULT_FALLBACK } from "../../../../constants/utility-pages/tableDataFallbacks";
 
 /**
  * The "OFFICER" cell — who raised the transaction (PO) over who owns it

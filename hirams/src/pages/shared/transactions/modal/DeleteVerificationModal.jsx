@@ -15,7 +15,7 @@ import DirectCostOptionAPI from "../../../../api/endpoints/direct-cost-option.ap
 import JournalAccountAPI from "../../../../api/endpoints/journal-account.api.js";
 import JevAPI from "../../../../api/endpoints/jev.api.js";
 import { withSpinner, showSwal } from "../../../../utils/helpers/swal.jsx";
-import uiMessages from "../../../../utils/helpers/uiMessages.js";
+import { UI_MESSAGES as uiMessages } from "../../../../constants/form-validation/messages.js";
 
 function DeleteVerificationModal({ open, onClose, entityToDelete, onSuccess }) {
   const [verificationInput, setVerificationInput] = useState("");
