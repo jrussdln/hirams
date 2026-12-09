@@ -327,12 +327,46 @@ class DashboardService
             $pendingClearanceStatus,
         ]));
 
+        // One row shape for every Collection JEV printed on the card — shared
+        // by the Delivered-JEV matching pass and the Pending Clearance pass so
+        // both derive their figures the same way.
+        $buildJevRow = function ($jev) use ($pendingClearanceStatus) {
+            $balanced = $jev->entries->reduce(
+                fn($sum, $entry) => $sum + max(0, (float) $entry->dAmount),
+                0,
+            );
+
+            return [
+                'id'                 => $jev->nJEVId,
+                'strCode'            => $jev->strJEVNumber,
+                'strTitle'           => $jev->strTitle,
+                'clientNickName'     => $this->jevService->displayTitleOf($jev),
+                'companyNickName'    => null,
+                'officeNickName'     => null,
+                'cItemType'          => null,
+                'retention'          => 0,
+                'amount'             => 0,
+                'jevTotal'           => round($balanced, 2),
+                'date'               => $jev->dtOccur,
+                'isJev'              => true,
+                // Drives the italic status line under Net Amount.
+                'isPendingClearance' => (string) $jev->cStatus === $pendingClearanceStatus,
+            ];
+        };
+
         // ── Collectibles: the For Collection workspace itself ──────────
         // Every transaction sitting at For Collection belongs here, even if a
         // journal was already raised — the workspace is the source of truth.
         $collectibleTxns = collect();
         if ($forCollection !== '') {
-            $collectibleTxns = Transactions::with(['client', 'company', 'latestHistory'])
+            $collectibleTxns = Transactions::with([
+                'client',
+                'company',
+                'latestHistory',
+                // Needed for the Pending Clearance flag on the transaction
+                // row itself — see the $collectibles map below.
+                'collection.jev',
+            ])
                 ->whereHas('latestHistory', fn($q) => $q->where('nStatus', $forCollection))
                 ->get();
         }
@@ -342,7 +376,14 @@ class DashboardService
         // have actually been completed (the archive's rule).
         $collectedTxns = collect();
         if ($typeCollection !== '') {
-            $collectedTxns = Transactions::with(['client', 'company', 'latestCompletedHistory'])
+            $collectedTxns = Transactions::with([
+                'client',
+                'company',
+                'latestCompletedHistory',
+                // Needed for the Pending Clearance flag on the transaction
+                // row itself — see the $collections map below.
+                'collection.jev',
+            ])
                 ->whereHas('latestCompletedHistory')
                 ->whereHas('collection', fn($q) => $q->whereHas(
                     'jev', fn($j) => $j->where('cJEVLinkType', $typeCollection)
@@ -371,7 +412,7 @@ class DashboardService
         );
 
         $collectibles = $collectibleTxns
-            ->map(function ($txn) use ($chosen, $retentionMap) {
+            ->map(function ($txn) use ($chosen, $retentionMap, $pendingClearanceStatus) {
                 $abc = (float) ($txn->dTotalABC ?? 0);
                 $amount = $abc > 0
                     ? $abc
@@ -380,13 +421,20 @@ class DashboardService
                             $chosen[$txn->nTransactionId]
                         )
                         : 0.0);
+                // A Collection JEV raised against this transaction can still be
+                // Pending Clearance even while the transaction sits at For
+                // Collection. Such a JEV is inventory-backed, so it never gets
+                // its own row — flag the transaction row or its net is left
+                // out of the card's Pending Clearance line.
+                $isPendingClearance = (string) ($txn->collection?->jev?->cStatus ?? '') === $pendingClearanceStatus;
 
                 return $this->collectionCardRow(
                     $txn,
                     $amount,
                     $retentionMap[$txn->nTransactionId] ?? 0.0,
                     // When it reached "For Collection" — the date the filter windows
-                    $txn->latestHistory?->dtOccur
+                    $txn->latestHistory?->dtOccur,
+                    $isPendingClearance
                 );
             })
             ->values()
@@ -436,8 +484,13 @@ class DashboardService
         }
 
         $collections = $collectedTxns
-            ->map(function ($txn) use ($retentionMap) {
+            ->map(function ($txn) use ($retentionMap, $pendingClearanceStatus) {
                 $txnId = $txn->nTransactionId;
+                // A transaction-backed Collection JEV in Pending Clearance is
+                // rejected from $pendingClearanceJevs below (it would duplicate
+                // this row), so flag the transaction row itself — otherwise its
+                // net never reaches the card's Pending Clearance line.
+                $isPendingClearance = (string) ($txn->collection?->jev?->cStatus ?? '') === $pendingClearanceStatus;
 
                 return $this->collectionCardRow(
                     $txn,
@@ -446,7 +499,8 @@ class DashboardService
                     (float) ($txn->dTotalABC ?? 0),
                     $retentionMap[$txnId] ?? 0.0,
                     // When the transaction was marked Transaction Completed.
-                    $txn->latestCompletedHistory?->dtOccur
+                    $txn->latestCompletedHistory?->dtOccur,
+                    $isPendingClearance
                 );
             })
             ->values()
@@ -508,10 +562,14 @@ class DashboardService
                 }
             );
 
-            // A C JEV whose bound transaction already produced a Collection
-            // row must not be printed twice.
+            // A C JEV whose bound transaction already produced a row in either
+            // section must not be printed twice. Collectibles matters too now
+            // that transaction rows carry the Pending Clearance flag — without
+            // this, a pending JEV could be counted once as a JEV row and again
+            // as its transaction row.
             $existingTxnIds = collect($collections)
                 ->pluck('id')
+                ->concat(collect($collectibles)->pluck('id'))
                 ->filter()
                 ->map(fn($id) => (string) $id)
                 ->all();
@@ -523,39 +581,55 @@ class DashboardService
                     return $txnId !== null && in_array((string) $txnId, $existingTxnIds, true);
                 });
 
-            $buildRow = function ($jev) use ($pendingClearanceStatus) {
-                $balanced = $jev->entries->reduce(
-                    fn($sum, $entry) => $sum + max(0, (float) $entry->dAmount),
-                    0,
-                );
-
-                return [
-                    'id'                 => $jev->nJEVId,
-                    'strCode'            => $jev->strJEVNumber,
-                    'strTitle'           => $jev->strTitle,
-                    'clientNickName'     => $this->jevService->displayTitleOf($jev),
-                    'companyNickName'    => null,
-                    'officeNickName'     => null,
-                    'cItemType'          => null,
-                    'retention'          => 0,
-                    'amount'             => 0,
-                    'jevTotal'           => round($balanced, 2),
-                    'date'               => $jev->dtOccur,
-                    'isJev'              => true,
-                    // Drives the italic status line under Net Amount.
-                    'isPendingClearance' => (string) $jev->cStatus === $pendingClearanceStatus,
-                ];
-            };
-
             // Pending Clearance rows are printed in both lists with their
             // status. Collectibles counts their figures in its metrics;
             // Collection leaves them out and shows only the net as a sub-line.
             $pendingClearanceJevs = $matchedJevs
                 ->filter(fn($jev) => (string) $jev->cStatus === $pendingClearanceStatus)
-                ->map($buildRow);
+                ->map($buildJevRow);
             $matchedCollectionJevs = $matchedJevs
                 ->filter(fn($jev) => (string) $jev->cStatus !== $pendingClearanceStatus)
-                ->map($buildRow);
+                ->map($buildJevRow);
+        }
+
+        // ── Pending Clearance JEVs on still-open transactions ──
+        // The JEV workspace lists EVERY Collection journal in Pending
+        // Clearance, including ones raised against a transaction that has not
+        // been marked Transaction Completed yet. Those JEVs are inventory-
+        // backed, so they never entered the matching pass above, and their
+        // transaction is not in the Collection archive. Add them here so the
+        // Collection section's Pending line agrees with the workspace —
+        // skipping any JEV already printed above or already represented by a
+        // flagged transaction row in $collections.
+        $unlistedPendingJevs = collect();
+        if ($typeCollection !== '') {
+            $listedJevIds = $pendingClearanceJevs
+                ->pluck('id')
+                ->filter()
+                ->map(fn($id) => (string) $id)
+                ->all();
+            $archivedTxnIds = collect($collections)
+                ->pluck('id')
+                ->filter()
+                ->map(fn($id) => (string) $id)
+                ->all();
+
+            $unlistedPendingJevs = Jev::with([
+                'entries.journal_account.client',
+                'collections',
+            ])
+                ->where('cJEVLinkType', $typeCollection)
+                ->where('cStatus', $pendingClearanceStatus)
+                ->get()
+                ->reject(function ($jev) use ($listedJevIds, $archivedTxnIds) {
+                    // $listedJevIds holds ID VALUES (pluck), not array keys —
+                    // an isset() key lookup here lets the same JEV through
+                    // twice: once from the matching pass, once from this one.
+                    if (in_array((string) $jev->nJEVId, $listedJevIds, true)) return true;
+                    $txnId = $jev->collections->first()?->nTransactionId;
+                    return $txnId !== null && in_array((string) $txnId, $archivedTxnIds, true);
+                })
+                ->map($buildJevRow);
         }
 
         // JEV rows come after the transaction rows; the existing order of
@@ -568,6 +642,7 @@ class DashboardService
         $collections = collect($collections)
             ->concat($matchedCollectionJevs)
             ->concat($pendingClearanceJevs)
+            ->concat($unlistedPendingJevs)
             ->values()
             ->all();
 
@@ -693,7 +768,8 @@ class DashboardService
         ?Transactions $txn,
         ?float $amount,
         ?float $retention = null,
-        ?string $date = null
+        ?string $date = null,
+        bool $isPendingClearance = false
     ): array {
         return [
             'id'             => $txn?->nTransactionId,
@@ -709,6 +785,10 @@ class DashboardService
             'amount'         => round($amount ?? 0, 2),
             // Full dtOccur — the frontend renders it through fmtDateTime
             'date'           => $date,
+            // Drives the italic "Processing" line under Net Amount. A
+            // transaction row gets this when its own Collection JEV is
+            // still awaiting clearance.
+            'isPendingClearance' => $isPendingClearance,
         ];
     }
 

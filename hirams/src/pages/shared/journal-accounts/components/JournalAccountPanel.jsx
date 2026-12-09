@@ -824,7 +824,7 @@ export default function JournalAccountPanel({
   return (
     <>
       <section className="flex items-center gap-2 mb-3">
-        <div className="flex-grow">
+        <div className="grow">
           <CustomSearchField
             label="Search Journal Account"
             value={search}

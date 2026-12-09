@@ -608,9 +608,13 @@ function CollectionLedgerSection({
         return d && d >= from && d <= to;
       });
     }
-    // Newest first; undated rows go last. Date strings are MySQL-style
-    // "YYYY-MM-DD HH:mm:ss", so a plain string compare sorts correctly.
+    // Pending Clearance ("Processing") rows lead in both ledgers. Within each
+    // group the newest date comes first; undated rows go last. Date strings
+    // are MySQL-style "YYYY-MM-DD HH:mm:ss", so string compare sorts them.
     return [...scoped].sort((a, b) => {
+      const pa = a?.isPendingClearance === true ? 1 : 0;
+      const pb = b?.isPendingClearance === true ? 1 : 0;
+      if (pa !== pb) return pb - pa;
       const da = String(a?.date ?? "");
       const db = String(b?.date ?? "");
       if (!da && !db) return 0;
@@ -668,8 +672,9 @@ function CollectionLedgerSection({
           // namespace them so the two can never collide as row keys.
           id: isJev ? `jev-${r.id}` : (r.id ?? r.strCode),
           isJev,
-          // A matched Collection JEV in Pending Clearance prints its status.
-          isPendingClearance: isJev && r.isPendingClearance === true,
+          // Pending Clearance can come from a JEV row or from a transaction
+          // whose own Collection JEV is still awaiting clearance.
+          isPendingClearance: r.isPendingClearance === true,
           code: r.strCode || "—",
           // A JEV badge prints the client nickname only — no company.
           company: isJev ? "" : r.companyNickName || "",
@@ -787,12 +792,16 @@ function CollectionLedgerSection({
                   fontSize: "0.82rem",
                   fontWeight: 700,
                   lineHeight: 1.05,
-                  // Collection: money coming in (+ green); Collectibles:
-                  // still-uncollected (- red).
+                  // Normal rows are plain ledger figures (default text color).
+                  // Only Processing rows carry meaning: red where still
+                  // uncollected (Collectibles), green where coming in
+                  // (Collection).
                   color:
-                    pending && !excludePendingFromTotals
-                      ? getThemeColors(isDark).red.text
-                      : green,
+                    !pending
+                      ? "text.primary"
+                      : excludePendingFromTotals
+                        ? green
+                        : getThemeColors(isDark).red.text,
                 }}
               >
                 {pending ? (excludePendingFromTotals ? "+ " : "- ") : ""}
