@@ -489,6 +489,15 @@ export default function useInventory() {
           await InventoryAPI.bulkCreateJev("delivered", deliveredItemIds);
         // Reload so the rows carry their new nJEVId (JEV section included)
         await fetchItems();
+        // The open group was opened as "no-jev". Now that its batches carry
+        // nJEVId, every bucket filter (the drill-down items and the JEV
+        // scope) would compute "with-jev" and hide rows that are right
+        // there on screen — "No items found." Follow the rows over.
+        setGroupView((gv) =>
+          gv && gv.jevBucket === "no-jev"
+            ? { ...gv, jevBucket: "with-jev" }
+            : gv,
+        );
         setJevRefreshKey((k) => k + 1);
       });
       await showSwal("SUCCESS", {}, { entity: "JEV", action: "created" });

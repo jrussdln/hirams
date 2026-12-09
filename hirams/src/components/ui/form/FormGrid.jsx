@@ -1149,6 +1149,9 @@ export default function FormGrid({
                     }
                   : {}
               }
+              inputProps={{
+                ...(field.maxLength ? { maxLength: field.maxLength } : {}),
+              }}
             />
           </Grid>
         );
