@@ -66,10 +66,13 @@ const useColors = (c) => ({
   red: { text: c.red.text, bg: c.red.bg },
 });
 
-/* ─── Helpers ───────────────────────────────────────────────────────── */
 const countNodes = (nodes = []) =>
   nodes.reduce((n, x) => n + 1 + countNodes(x.children), 0);
 
+// Tree connector geometry (px)
+const TREE_INDENT = 20; // horizontal run from parent's line to the child row
+const ICON_CENTER = 17; // x-centre of the drag icon inside a row
+const ROW_MID = 20; // y-centre of a child row (row height 40 / 2)
 // id -> { node, parentId } for the whole tree
 const indexTree = (nodes, parentId = null, map = {}) => {
   nodes.forEach((n) => {
@@ -236,11 +239,33 @@ const AccountTreeNode = ({
 
   const toggle = () => canToggle && onToggle(node.id);
 
+  const connector = `1px solid ${colors.slate.border}`;
+
   return (
     <Box
       sx={{
+        position: "relative",
         borderBottom:
           isRoot && !isLast ? `1px solid ${colors.slate.divider}` : "none",
+        ...(!isRoot && {
+          pl: `${TREE_INDENT}px`,
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            left: 0,
+            top: 0,
+            height: isLast ? ROW_MID : "100%",
+            borderLeft: connector,
+          },
+          "&::after": {
+            content: '""',
+            position: "absolute",
+            left: 0,
+            top: ROW_MID,
+            width: TREE_INDENT + 4,
+            borderTop: connector,
+          },
+        }),
       }}
     >
       <Box
@@ -259,6 +284,8 @@ const AccountTreeNode = ({
         sx={{
           px: 1.5,
           py: isRoot ? 1 : 0.75,
+          minHeight: isRoot ? undefined : ROW_MID * 2,
+          boxSizing: "border-box",
           display: "flex",
           alignItems: "center",
           gap: 1,
@@ -275,7 +302,7 @@ const AccountTreeNode = ({
               : 1,
           outline: isDropTarget ? `2px dashed ${colors.blue.text}` : "none",
           outlineOffset: -2,
-          borderBottom: !isRoot ? `1px solid ${colors.slate.divider}` : "none",
+          borderBottom: "none",
           transition: "background .15s",
           // Same highlight for every row: nested rows rest on mutedBg, so a
           // lighter hover (slate.hover) barely showed — itemHover reads on
@@ -496,8 +523,7 @@ const AccountTreeNode = ({
         {/* Guide line runs under the parent icon so hierarchy reads at a glance */}
         <Box
           sx={{
-            ml: isRoot ? "27px" : "23px",
-            borderLeft: `1px solid ${colors.slate.divider}`,
+            pl: `${ICON_CENTER}px`,
             background: colors.slate.mutedBg,
             // Only cap height for very large imports (e.g. flash-imported clients)
             maxHeight: node.children.length > 10 ? 360 : "none",

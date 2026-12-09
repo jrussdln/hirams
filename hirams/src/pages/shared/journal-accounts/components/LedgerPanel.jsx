@@ -395,7 +395,7 @@ const EntryBranch = ({
       {
         key: "from",
         label: "Debit",
-        xs: 1.4,
+        xs: 1.1,
         align: "right",
         render: (_, row) =>
           row.from !== 0 ? (
@@ -412,7 +412,7 @@ const EntryBranch = ({
       {
         key: "to",
         label: "Credit",
-        xs: 1.4,
+        xs: 1.1,
         align: "right",
         render: (_, row) =>
           row.to !== 0 ? (
@@ -434,7 +434,7 @@ const EntryBranch = ({
             {
               key: "action",
               label: "Action",
-              xs: 0.9,
+              xs: 1.2,
               align: "center",
               render: (_, row) => (
                 <Box
