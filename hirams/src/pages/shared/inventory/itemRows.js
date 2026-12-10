@@ -140,6 +140,13 @@ export const rowTransactionId = (r) => {
   );
 };
 
+// The human-facing code of that same transaction — Pending JEV groups are
+// keyed by transaction, so the group row prints which sale/movement it is.
+export const rowTransactionCode = (r) => {
+  const txn = txnItemOf(r)?.transaction ?? null;
+  return txn?.strCode ?? "—";
+};
+
 export const rowTransactionItemId = (r) => {
   const opt = purchaseOptionOf(r);
   return txnItemOf(r)?.nTransactionItemId ?? opt?.nTransactionItemId ?? null;

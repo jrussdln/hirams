@@ -6,7 +6,7 @@ import JevAPI from "../../../api/endpoints/jev.api.js";
 import JevEntriesAPI from "../../../api/endpoints/jev-entries.api.js";
 import { computeJevBalance } from "../../../hooks/useJEVBalance.js";
 import { showSwal, withSpinner } from "../../../components/ui/swal";
-import { rowTransactionId } from "./itemRows.js";
+import { rowTransactionId, rowTransactionCode } from "./itemRows.js";
 
 import {
   getItem,
@@ -61,6 +61,8 @@ export default function useInventory() {
   const [creatingJev, setCreatingJev] = useState(false);
   // Finalize button (Pending JEV screen) — in-flight flag
   const [finalizingJev, setFinalizingJev] = useState(false);
+  // Clear JEV button (Pending JEV screen) — in-flight flag
+  const [clearingJev, setClearingJev] = useState(false);
   // "create_jev" | "finalize_jev" while its confirmation dialog is open
 
   const user = useMemo(() => getItem("user", {}), []);
@@ -223,8 +225,14 @@ export default function useInventory() {
     return filteredItems.filter((r) => {
       const qty = Number(r.nQuantity ?? 0);
       const inDirection = groupView.scope === "supplier" ? qty > 0 : qty < 0;
+      // Groups are one transaction each — the Create / Finalize scope must
+      // match the same key the group table drilled into.
+      const inTransaction =
+        groupView.txnId == null ||
+        Number(rowTransactionId(r)) === Number(groupView.txnId);
       return (
         inDirection &&
+        inTransaction &&
         (r[field] || "—") === groupView.name &&
         (r.strCompanyNickName || "—") === company &&
         // Only the batches of THIS group's JEV state: a new delivery to a
@@ -264,6 +272,26 @@ export default function useInventory() {
   // Bumped after Finalize so the list re-reads the new statuses
   const [jevRefreshKey, setJevRefreshKey] = useState(0);
 
+  // Titles of every JEV — the Pending group table prints the journal title
+  // under the group's nickname / transaction line ( "-" until it is named).
+  const [jevTitles, setJevTitles] = useState({});
+  const fetchJevTitles = useCallback(async () => {
+    try {
+      const res = await JevAPI.getAll();
+      const list = Array.isArray(res) ? res : (res?.data ?? []);
+      setJevTitles(
+        Object.fromEntries(
+          list.map((j) => [String(j.nJEVId), String(j.strTitle ?? "").trim()]),
+        ),
+      );
+    } catch (err) {
+      console.error("Failed to fetch JEV titles:", err);
+    }
+  }, []);
+  useEffect(() => {
+    fetchJevTitles();
+  }, [fetchJevTitles]);
+
   useEffect(() => {
     const ids = groupJevIdsKey ? groupJevIdsKey.split(",") : [];
     if (ids.length === 0) {
@@ -274,8 +302,11 @@ export default function useInventory() {
     Promise.all(
       ids.map((id) =>
         JevAPI.getById(id).catch((err) => {
-          console.error(`Failed to fetch JEV ${id}:`, err);
-          return null;
+          // If 404, we don't spam console error if it's already missing
+          if (err?.response?.status !== 404) {
+            console.error(`Failed to fetch JEV ${id}:`, err);
+          }
+          return { nJEVId: Number(id) || id, cStatus: "P", isOrphaned: true };
         }),
       ),
     ).then((list) => {
@@ -292,14 +323,17 @@ export default function useInventory() {
   // / jev_data_deleted are what the JEV write paths and delete modal
   // dispatch after every server-side change.
   useEffect(() => {
-    const bump = () => setJevRefreshKey((k) => k + 1);
+    const bump = () => {
+      setJevRefreshKey((k) => k + 1);
+      fetchJevTitles();
+    };
     window.addEventListener("jev_data_updated", bump);
     window.addEventListener("jev_data_deleted", bump);
     return () => {
       window.removeEventListener("jev_data_updated", bump);
       window.removeEventListener("jev_data_deleted", bump);
     };
-  }, []);
+  }, [fetchJevTitles]);
 
   // ── PENDING ONLY ─────────────────────────────────────────────────────
   // This is the Pending JEV screen: only JEVs still at cStatus 'P' belong
@@ -310,6 +344,13 @@ export default function useInventory() {
     const pendingCode = String(jevPendingKey || "P");
     return groupJevs.filter((j) => String(j.cStatus) === pendingCode);
   }, [groupJevs, jevPendingKey]);
+
+  const hasOrphanedJevs = useMemo(
+    () =>
+      jevScopeRows.some((i) => i.nJEVId != null) &&
+      (pendingJevs?.length ?? 0) === 0,
+    [jevScopeRows, pendingJevs],
+  );
 
   // Expected total of each JEV = the group rows stamped with that nJEVId.
   // bulkCreateJev books the WHOLE group on ONE JEV per direction, so this
@@ -499,6 +540,7 @@ export default function useInventory() {
             : gv,
         );
         setJevRefreshKey((k) => k + 1);
+        fetchJevTitles();
       });
       await showSwal("SUCCESS", {}, { entity: "JEV", action: "created" });
     } catch (err) {
@@ -507,7 +549,7 @@ export default function useInventory() {
     } finally {
       setCreatingJev(false);
     }
-  }, [creatingJev, jevScopeRows, fetchItems]);
+  }, [creatingJev, jevScopeRows, fetchItems, fetchJevTitles]);
 
   /**
    * Finalizes every pending JEV of the open group (cStatus 'P' → 'A'),
@@ -561,6 +603,7 @@ export default function useInventory() {
           await InventoryAPI.bulkUpdateStatus(inventoryIds, "A");
         await fetchItems();
         setJevRefreshKey((k) => k + 1);
+        fetchJevTitles();
         // Nothing pending left in here — those batches are on the
         // Active side now, so staying would just show an empty table.
         if (!groupKeepsPending) setGroupView(null);
@@ -579,7 +622,41 @@ export default function useInventory() {
     inventoryPendingKey,
     jevScopeRows,
     fetchItems,
+    fetchJevTitles,
   ]);
+
+  const handleClearJev = useCallback(async () => {
+    if (clearingJev) return;
+    // Unlink only: null tblinventories.nJEVId on this group's rows. The
+    // JEV itself (and its entries) stays on the books untouched — Clear
+    // must never delete the journal.
+    const inventoryIds = jevScopeRows
+      .filter((r) => r.nJEVId != null)
+      .map((r) => r.nInventoryId)
+      .filter((id) => id != null);
+    if (!inventoryIds.length) return;
+
+    setClearingJev(true);
+    try {
+      await withSpinner("JEV", async () => {
+        await InventoryAPI.clearJev(inventoryIds);
+        await fetchItems();
+        setJevRefreshKey((k) => k + 1);
+        // Switch bucket view back to "no-jev" since JEVs were cleared
+        setGroupView((gv) =>
+          gv && gv.jevBucket === "with-jev"
+            ? { ...gv, jevBucket: "no-jev" }
+            : gv,
+        );
+      });
+      await showSwal("SUCCESS", {}, { entity: "JEV", action: "cleared" });
+    } catch (err) {
+      console.error("Failed to clear JEV:", err);
+      await showSwal("ERROR", {}, { entity: "JEV" });
+    } finally {
+      setClearingJev(false);
+    }
+  }, [clearingJev, jevScopeRows, fetchItems]);
 
   const handlePageChange = useCallback((_, p) => setPage(p), []);
   const handleRowsPerPageChange = useCallback((e) => {
@@ -604,19 +681,25 @@ export default function useInventory() {
   }, []);
 
   // Open the item list of one supplier / client group (within its company)
-  const openGroupView = useCallback((scope, name, company, jevBucket) => {
-    setDetailsOpen(false);
-    setSelectedItemId(null);
-    setGroupListPage(0);
-    setGroupView({
-      scope,
-      name,
-      company: company ?? "—",
-      // Old callers (deep links without the bucket) keep the historic
-      // behaviour: show the booked batches of that group.
-      jevBucket: jevBucket ?? "with-jev",
-    });
-  }, []);
+  const openGroupView = useCallback(
+    (scope, name, company, jevBucket, txnId = null, txnCode = "") => {
+      setDetailsOpen(false);
+      setSelectedItemId(null);
+      setGroupListPage(0);
+      setGroupView({
+        scope,
+        name,
+        company: company ?? "—",
+        // Old callers (deep links without the bucket) keep the historic
+        // behaviour: show the booked batches of that group.
+        jevBucket: jevBucket ?? "with-jev",
+        // Both Received and Delivered groups are keyed by transaction.
+        txnId: txnId ?? null,
+        txnCode: txnCode ?? "",
+      });
+    },
+    [],
+  );
   const closeGroupView = useCallback(() => {
     setGroupView(null);
   }, []);
@@ -672,6 +755,8 @@ export default function useInventory() {
           : first.strClientNickName) || "—",
         first.strCompanyNickName || "—",
         first.nJEVId != null ? "with-jev" : "no-jev",
+        rowTransactionId(first),
+        rowTransactionCode(first),
       );
     }
     // Consume the request from BOTH carriers either way — opened, or
@@ -708,15 +793,18 @@ export default function useInventory() {
     directionFilter,
     handleDirectionFilterChange,
     // Create / Finalize JEV (Pending JEV screen)
+    clearingJev,
     creatingJev,
     finalizingJev,
     jevPendingCount,
+    hasOrphanedJevs,
     groupHasJev,
     pendingJevs,
     // All JEVs on this group, whatever their status — the drill-down shows
     // an already-finalized journal too (read-only) instead of an empty
     // "No JEV Entries" box.
     groupJevs,
+    jevTitles,
     canFinalizeJevs,
     jevBalanceMessage,
     jevBalanceLoading,
@@ -753,6 +841,7 @@ export default function useInventory() {
     inventoryCancelledLabel,
     filteredItems,
     fetchItems,
+    handleClearJev,
     handlePageChange,
     handleRowsPerPageChange,
     handleRowClick,

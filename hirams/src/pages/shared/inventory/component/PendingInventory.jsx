@@ -13,7 +13,7 @@ import BaseButton from "../../../../components/ui/form/BaseButton";
 import FormControlFilter from "../../../../components/ui/form/FormControlFilter";
 import JevViewPanel from "../../journal-entry-voucher/components/JEVViewPanel.jsx";
 import ItemsTable from "./ItemsTable.jsx";
-import { groupAddOns, itemTotal } from "../itemRows.js";
+import { groupAddOns, itemTotal, rowTransactionId } from "../itemRows.js";
 import useSellingPrices from "../useSellingPrices.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
 
@@ -157,6 +157,7 @@ export default function PendingInventory({
   // Pending JEVs of the open group (cStatus 'P' only) — fetched and
   // balance-checked by useInventory, which also drives the Finalize button.
   jevList = [],
+  jevTitles = {},
   // { [nJEVId]: { balanced, loading, message } } — feeds the banner
   jevBalances = {},
   jev_types = {},
@@ -234,7 +235,8 @@ export default function PendingInventory({
         // otherwise a new delivery silently joins a booked group.
         const jevId = r.nJEVId ?? r._raw?.nJEVId;
         const jevBucket = jevId != null ? "with-jev" : "no-jev";
-        const key = `${name}\u0000${company}\u0000${jevBucket}`;
+        const txnId = r._raw?.nTransactionId || rowTransactionId(r);
+        const key = `${name}\u0000${company}\u0000${jevBucket}\u0000${txnId}`;
         const qty = Math.abs(Number(r._raw?.nQuantity ?? 0));
         const unitPrice = Number(r._raw?.purchaseOption?.dUnitPrice ?? 0);
         const entry = byKey.get(key) ?? {
@@ -242,6 +244,8 @@ export default function PendingInventory({
           name,
           company,
           jevBucket,
+          txnId,
+          txnCode: r.strTransactionCode || r._raw?.strTransactionCode || rowTransactionCode(r._raw),
           aoNicks: new Set(),
           scope,
           total: 0,
@@ -285,36 +289,48 @@ export default function PendingInventory({
         label: nicknameLabel,
         xs: 2.5,
         render: (val, row) => {
-          // "All" mixes supplier and client groups, so the badge is the only
-          // thing telling the two apart — it rides along with the company.
-          const isReceived = row.scope === "supplier";
-          const tint = isReceived ? colors.blue : colors.green;
+          // JEV Title
+          const jevIds = [...new Set(tableRows
+            .filter((r) => 
+                isScopeRow(r, row.scope) && 
+                (row.scope === "supplier" ? (r.strSupplierNickName || "—") === row.name : true) &&
+                (row.scope === "client" ? (r.strClientNickName || "—") === row.name : true) &&
+                (r.strCompanyNickName || "—") === row.company &&
+                Number(r._raw?.nTransactionId || rowTransactionId(r)) === Number(row.txnId) &&
+                (r.nJEVId != null ? "with-jev" : "no-jev") === (row.jevBucket || "no-jev")
+            )
+            .map((r) => r.nJEVId)
+            .filter((id) => id != null)
+          )];
+          const jevTitle = jevIds.length > 0 ? jevIds.map(id => jevTitles[id]).join(", ") : "—";
 
           return (
             <div className="min-w-0 text-left">
               <div className="flex items-center gap-1.5">
                 <span className="truncate uppercase tracking-wide text-[0.625rem] font-medium leading-tight text-gray-500 dark:text-gray-400">
-                  {row.company || "—"}
+                  {val || "—"}
                 </span>
                 <span
                   className="shrink-0 px-1 py-px text-[0.5rem] font-medium uppercase leading-none rounded-full"
                   style={{
-                    backgroundColor: tint.bg,
-                    color: tint.text,
+                    backgroundColor: colors.blue.bg,
+                    color: colors.blue.text,
                     border: `1px solid ${colors.border}`,
                   }}
                 >
-                  {isReceived
-                    ? inventoryReceivedLabel
-                    : inventoryDeliveredLabel}
+                  {row.company || "—"}
                 </span>
               </div>
+              {/* JEV TITLE */}
               <span className="block truncate tracking-wide text-[0.8125rem] font-medium leading-tight -mt-0.5">
-                {val || "—"}
+                {jevTitle || "—"}
               </span>
-              {/* WHO the batches were assigned to — under the counterparty
-                  nickname now, instead of riding on the status badge. */}
-              {row.aoNick && row.aoNick !== "—" ? (
+              {/* TRX CODE - AO NICKNAME */}
+              {row.txnCode && row.txnCode !== "—" ? (
+                <span className="block truncate uppercase text-[0.625rem] font-medium tracking-wide leading-tight -mt-0.5 text-gray-500 dark:text-gray-400">
+                  {row.txnCode} {row.aoNick && row.aoNick !== "—" ? `- ${row.aoNick}` : ""}
+                </span>
+              ) : row.aoNick && row.aoNick !== "—" ? (
                 <span className="block truncate uppercase text-[0.625rem] font-medium tracking-wide leading-tight -mt-0.5 text-gray-500 dark:text-gray-400">
                   AO: {row.aoNick}
                 </span>
@@ -350,6 +366,8 @@ export default function PendingInventory({
                   row.name,
                   row.company,
                   row.jevBucket,
+                  row.txnId,
+                  row.txnCode,
                 );
               }}
             />
@@ -363,6 +381,11 @@ export default function PendingInventory({
     inventoryReceivedLabel,
     inventoryDeliveredLabel,
     openGroupView,
+    // The name cell reads both (tableRows → the group's JEV ids,
+    // jevTitles → their titles); leaving them out froze the cell on the
+    // mount-time snapshot (jevTitles = {}), so a titled JEV printed "—".
+    tableRows,
+    jevTitles,
   ]);
 
   // Items of the group (same supplier/client AND same company)
@@ -380,6 +403,9 @@ export default function PendingInventory({
         isScopeRow(r, groupView.scope) &&
         (r[field] || "—") === groupView.name &&
         (r.strCompanyNickName || "—") === company &&
+        (groupView.txnId == null ||
+          Number(r._raw?.nTransactionId || rowTransactionId(r)) ===
+            Number(groupView.txnId)) &&
         (r.nJEVId != null ? "with-jev" : "no-jev") ===
           (groupView.jevBucket ?? "with-jev"),
     );
@@ -440,7 +466,7 @@ export default function PendingInventory({
 
   const filterRow = (
     <section className="flex items-center gap-2 mb-3">
-      <div className="flex-grow">
+      <div className="grow">
         <CustomSearchField
           label="Search Supplier / Client Nickname"
           value={search}
@@ -579,7 +605,7 @@ export default function PendingInventory({
 
                 return (
                 <Box
-                  key={j.nJEVId}
+                  key={j.nJEVId ?? `orphaned-${j.nJEVId}`}
                   sx={{ mb: 1.5, "&:last-of-type": { mb: 0 } }}
                 >
                   {/* No strip here — the JEV panel below carries its own
@@ -674,6 +700,8 @@ export default function PendingInventory({
               row.name,
               row.company,
               row.jevBucket,
+              row.txnId,
+              row.txnCode,
             )
           }
           enableSorting={directionFilter !== "all"}

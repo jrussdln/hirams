@@ -44,16 +44,20 @@ export default function InventoryView({
   groupView,
   openGroupView,
   closeGroupView,
+  clearingJev,
   creatingJev,
   finalizingJev,
   jevPendingCount,
+  hasOrphanedJevs,
   groupHasJev,
   pendingJevs,
   groupJevs,
+  jevTitles,
   canFinalizeJevs,
   jevBalanceMessage,
   jevBalanceLoading,
   jevBalances,
+  handleClearJev,
   handleCreateJev,
   handleFinalizeJevs,
   jev_types,
@@ -159,9 +163,15 @@ export default function InventoryView({
         groupView.scope === "supplier"
           ? inventoryReceivedLabel
           : inventoryDeliveredLabel;
-      const groupName = groupView.company
-        ? `${groupView.name} · ${groupView.company}`
-        : groupView.name;
+      // Groups are one transaction each — name it too so two groups of the
+      // same counterparty can be told apart while drilling in.
+      const groupName = [
+        groupView.name,
+        groupView.company,
+        groupView.txnCode,
+      ]
+        .filter(Boolean)
+        .join(" · ");
       return [tabLabel, scopeLabel, groupName]
         .filter(Boolean)
         .join(" / ");
@@ -369,6 +379,18 @@ export default function InventoryView({
               />
             )}
 
+            {/* Clear JEV — visible only if there is a JEV and it isn't finalized yet */}
+            {(groupHasJev || hasOrphanedJevs) && (pendingJevs?.length ?? 0) > 0 && (
+              <BaseButton
+                label={clearingJev ? "Clearing…" : "Clear JEV"}
+                icon={<ReceiptLongOutlined fontSize="small" />}
+                actionColor="delete"
+                disabled={clearingJev}
+                onClick={handleClearJev}
+                tooltip="Clear JEV for this group"
+              />
+            )}
+
             {/* Finalize — shown only while the group still has pending
                 JEV(s), and enabled only while every one of them balances */}
             {(isManagement || isFinanceOfficer) &&
@@ -426,6 +448,7 @@ export default function InventoryView({
           // already has an Active JEV reads "No JEV Entries" with no Create
           // button and no way to see the journal it has.
           jevList={groupJevs}
+          jevTitles={jevTitles}
           jevBalances={jevBalances}
           jev_types={jev_types}
           jev_status={jev_status}

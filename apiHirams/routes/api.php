@@ -320,6 +320,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('create-jev', [InventoryController::class, 'createJevForPending']);
         Route::post('create-jev-delivered', [InventoryController::class, 'createJevForPendingDelivered']);
         Route::post('bulk-create-jev', [InventoryController::class, 'bulkCreateJev']);
+        Route::post('clear-jev', [InventoryController::class, 'clearJev']);
     });
     Route::apiResource('inventory', InventoryController::class);
 

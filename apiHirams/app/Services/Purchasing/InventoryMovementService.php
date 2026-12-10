@@ -271,4 +271,42 @@ class InventoryMovementService
 
         return $created;
     }
+
+    /**
+     * Unlink JEVs from pending inventory rows ("Clear JEV" on the Pending
+     * screen): nulls tblinventories.nJEVId on the given rows ONLY. The JEV
+     * record and its entries are deliberately left untouched — clearing is
+     * an unlink, never a delete; deleting the journal here would strand
+     * dangling nJEVId stamps and destroy a posted journal.
+     *
+     * @param  array<int|string>  $inventoryIds
+     * @return array<int, int> ids whose nJEVId was actually cleared
+     */
+    public function clearJev(array $inventoryIds): array
+    {
+        $updatedIds = DB::transaction(function () use ($inventoryIds) {
+            $rows = Inventory::whereIn('nInventoryId', $inventoryIds)
+                ->where('cStatus', 'P')
+                ->whereNotNull('nJEVId')
+                ->lockForUpdate()
+                ->get(['nInventoryId']);
+
+            if ($rows->isEmpty()) {
+                return [];
+            }
+
+            Inventory::whereIn('nInventoryId', $rows->pluck('nInventoryId'))
+                ->update(['nJEVId' => null]);
+
+            return $rows->pluck('nInventoryId')->values()->all();
+        });
+
+        if ($updatedIds) {
+            broadcast(
+                new InventoryUpdated('jev_cleared', (int) $updatedIds[0])
+            )->toOthers();
+        }
+
+        return $updatedIds;
+    }
 }

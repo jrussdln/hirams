@@ -7,6 +7,7 @@ use App\Http\Requests\Inventory\AdjustQuantityInventoryRequest;
 use App\Http\Requests\Inventory\BulkCreateJevRequest;
 use App\Http\Requests\Inventory\BulkReceiveDeliverRequest;
 use App\Http\Requests\Inventory\BulkUpdateStatusInventoryRequest;
+use App\Http\Requests\Inventory\ClearJevRequest;
 use App\Http\Requests\Inventory\CreateJevForPendingDeliveredRequest;
 use App\Http\Requests\Inventory\CreateJevForPendingRequest;
 use App\Http\Requests\Inventory\InventoryHistoryBulkRequest;
@@ -330,6 +331,21 @@ class InventoryController extends ApiController
             ], 201);
         } catch (Exception $e) {
             return $this->handleException($e, 'create_failed', 'JEV');
+        }
+    }
+
+    /** Unlink JEVs from pending rows: nulls nJEVId, keeps the JEV itself */
+    public function clearJev(ClearJevRequest $request): JsonResponse
+    {
+        try {
+            $cleared = $this->movement->clearJev($request->validated('ids'));
+
+            return response()->json([
+                'message' => 'JEV cleared from inventory rows.',
+                'cleared' => $cleared,
+            ]);
+        } catch (Exception $e) {
+            return $this->handleException($e, 'update_failed', 'JEV');
         }
     }
 }

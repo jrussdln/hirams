@@ -4,6 +4,8 @@ export const InventoryAPI = {
   // inventory.api.js
   bulkCreateJev: (type, nPurchaseItemIds) =>
     api.post("/inventory/bulk-create-jev", { type, nPurchaseItemIds }),
+  // Unlink only: nulls tblinventories.nJEVId — the JEV itself is kept.
+  clearJev: (ids) => api.post("/inventory/clear-jev", { ids }),
   bulkReceiveDeliver: (payload) => api.post("inventory/bulk", payload),
   getHistoryBulk: (ids) => api.post("inventory/history-bulk", { ids }),
   bulkUpdateStatus: (ids, cStatus) =>

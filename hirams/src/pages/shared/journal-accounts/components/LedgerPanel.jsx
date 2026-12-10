@@ -939,17 +939,125 @@ function LedgerPanel({
     [account, flat],
   );
 
-  const filtered = useMemo(() => {
+  // ── Ledger-wide search ────────────────────────────────────────────────
+  // Matches account names AND the entry rows themselves — JEV number, title,
+  // payee / supplier, company, counterpart account, date and amount. A row
+  // stays visible when it matches on its own or sits above a matching
+  // descendant, so the tree context around a result is never lost.
+  const searchResult = useMemo(() => {
     const q = search.trim().toLowerCase();
+    if (!q) return null;
 
-    // While a search is active every match stays visible — a folded branch
-    // must never swallow a result.
-    if (q) {
-      return treeRows.filter((x) =>
-        String(x.node.accountName ?? "")
-          .toLowerCase()
-          .includes(q),
-      );
+    const hits = (value) =>
+      value != null &&
+      String(value).trim() !== "" &&
+      String(value).toLowerCase().includes(q);
+
+    const entryMatches = (e) => {
+      const jev = e?.jev ?? {};
+      const jId = e?.nJEVId != null ? String(e.nJEVId) : null;
+      const amt = Number(e?.dAmount) || 0;
+      const selfId = e?.nJournalAccountId;
+      // The other side of the JEV is the old "Particulars" fallback — a
+      // search for a counterpart account should find both posted lines.
+      const counterparts = (byJev[e?.nJEVId] || [])
+        .filter((s) => s !== e && s?.nJournalAccountId !== selfId)
+        .map((s) => nameById[s.nJournalAccountId])
+        .filter(Boolean);
+
+      return [
+        jev.strJEVNumber,
+        jev.strTitle,
+        jev.dtOccur,
+        jev.dtOccur ? formatDay(jev.dtOccur) : null,
+        jId ? payeeByJevId[jId] : null,
+        jId ? receivedSupplierByJevId[jId] : null,
+        jId ? companyByJevId[jId] : null,
+        jev.company?.strCompanyNickName,
+        jev.company?.strCompanyName,
+        nameById[selfId],
+        ...counterparts,
+        // Raw value, grouped value and plain digits — so "1234.56" finds
+        // an amount printed as "1,234.56" too.
+        e?.dAmount,
+        fmtAmt(amt),
+        Math.abs(amt).toFixed(2),
+        String(Math.abs(amt)),
+      ].some(hits);
+    };
+
+    const nameHitKeys = new Set();
+    treeRows.forEach((x) => {
+      if (hits(x.node.accountName)) nameHitKeys.add(rowKeyOf(x));
+    });
+
+    // Only matching entries reach EntryBranch. An account whose NAME matched
+    // keeps all of its entries — searching an account name still reads like
+    // a normal account report.
+    const matchingByAccount = {};
+    Object.entries(entriesByAccount).forEach(([accId, list]) => {
+      const matched = list.filter(entryMatches);
+      if (matched.length) matchingByAccount[accId] = matched;
+    });
+
+    const keyById = new Map();
+    const parentIdByKey = new Map();
+    treeRows.forEach((x) => {
+      const key = rowKeyOf(x);
+      if (x.node.id != null && !keyById.has(x.node.id))
+        keyById.set(x.node.id, key);
+      parentIdByKey.set(key, x.node.nParentAccountId ?? null);
+    });
+
+    const selfMatchKeys = new Set();
+    treeRows.forEach((x) => {
+      const key = rowKeyOf(x);
+      if (
+        nameHitKeys.has(key) ||
+        (matchingByAccount[x.node.id]?.length ?? 0) > 0
+      )
+        selfMatchKeys.add(key);
+    });
+
+    // treeRows is depth-first (parent before child). Walk it backwards and
+    // lift every match onto its ancestors; `guard` makes a bad parent link
+    // harmless instead of spinning forever.
+    const visibleKeys = new Set(selfMatchKeys);
+    for (let i = treeRows.length - 1; i >= 0; i--) {
+      let pid = parentIdByKey.get(rowKeyOf(treeRows[i]));
+      const guard = new Set([rowKeyOf(treeRows[i])]);
+      while (pid != null) {
+        const pk = keyById.get(pid);
+        if (!pk || guard.has(pk)) break;
+        guard.add(pk);
+        visibleKeys.add(pk);
+        pid = parentIdByKey.get(pk);
+      }
+    }
+
+    return { matchingByAccount, nameHitKeys, visibleKeys };
+  }, [
+    search,
+    treeRows,
+    entriesByAccount,
+    byJev,
+    nameById,
+    payeeByJevId,
+    receivedSupplierByJevId,
+    companyByJevId,
+  ]);
+
+  const displayEntriesFor = (node, key) => {
+    const all = entriesByAccount[node.id] || [];
+    if (!searchResult || searchResult.nameHitKeys.has(key)) return all;
+    return searchResult.matchingByAccount[node.id] || [];
+  };
+
+  const filtered = useMemo(() => {
+    // Search results ignore fold state — a match must never be swallowed by
+    // a collapsed branch, and the surviving ancestors are already lifted in.
+    if (searchResult) {
+      return treeRows.filter((x) => searchResult.visibleKeys.has(rowKeyOf(x)));
     }
 
     // Otherwise drop everything sitting beneath a collapsed row. `treeRows`
@@ -963,24 +1071,25 @@ function LedgerPanel({
       if (collapsedIds.has(rowKeyOf(x))) openBelow.push(x.depth);
       return visible;
     });
-  }, [treeRows, search, collapsedIds]);
+  }, [treeRows, collapsedIds, searchResult]);
 
   // A row can fold only when something is drawn beneath it: linked accounts
-  // and/or its own entry block.
-  const isFoldable = ({ node }) =>
+  // and/or the entry block that survives the current search.
+  const isFoldable = ({ node, depth }) =>
     (node.children?.length ?? 0) > 0 ||
-    (entriesByAccount[node.id]?.length ?? 0) > 0;
+    displayEntriesFor(node, rowKeyOf({ node, depth })).length > 0;
 
   // Header toggle: "Collapse all" while anything is still showing beneath a
   // row, "Expand all" once every nested account and entry block is folded —
   // the reported account's own entry block included.
   const foldableRows = treeRows.filter(isFoldable);
-  const somethingShown = filtered.some(
-    (x) =>
+  const somethingShown = filtered.some((x) => {
+    const key = rowKeyOf(x);
+    return (
       x.depth > 0 ||
-      (!collapsedIds.has(rowKeyOf(x)) &&
-        (entriesByAccount[x.node.id]?.length ?? 0) > 0),
-  );
+      (!collapsedIds.has(key) && displayEntriesFor(x.node, key).length > 0)
+    );
+  });
   const allCollapsed = foldableRows.length > 0 && !somethingShown;
 
   // Header controls: fold / unfold the whole tree at once. Marking every row
@@ -1255,7 +1364,7 @@ function LedgerPanel({
                   component="input"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search linked accounts…"
+                  placeholder="Search accounts, JEV no., payee, title or amount…"
                   sx={{
                     flex: 1,
                     minWidth: 0,
@@ -1356,7 +1465,7 @@ function LedgerPanel({
                   <Typography
                     sx={{ fontSize: "0.72rem", color: colors.gray.muted }}
                   >
-                    No linked accounts match “{search.trim()}”
+                    No accounts or entries match “{search.trim()}”
                   </Typography>
                 </Box>
               )
@@ -1367,7 +1476,8 @@ function LedgerPanel({
                   const kidCount = node.children?.length ?? 0;
                   const rowKey = rowKeyOf({ node, depth });
                   const isCollapsed = collapsedIds.has(rowKey);
-                  const entryCount = entriesByAccount[node.id]?.length ?? 0;
+                  const displayEntries = displayEntriesFor(node, rowKey);
+                  const entryCount = displayEntries.length;
                   const foldable = isFoldable({ node, depth });
                   // The reported account itself — the root of this list. It
                   // reads as SELECTED (tinted + accent edge, heavier name)
@@ -1382,7 +1492,7 @@ function LedgerPanel({
                   const prevHadEntries =
                     !!prev &&
                     !collapsedIds.has(rowKeyOf(prev)) &&
-                    (entriesByAccount[prev.node.id]?.length ?? 0) > 0;
+                    displayEntriesFor(prev.node, rowKeyOf(prev)).length > 0;
                   return (
                     <Box key={rowKey}>
                       <Box
@@ -1758,7 +1868,7 @@ function LedgerPanel({
                         // "No data available" table that could never fill.
                         entryCount > 0 && (
                         <EntryBranch
-                          entries={entriesByAccount[node.id] || []}
+                          entries={displayEntries}
                           colors={colors}
                           byJev={byJev}
                           nameById={nameById}
