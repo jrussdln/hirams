@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import PageLayout from "../../../../../components/layouts/page/content-page/index.jsx";
 import BaseButton from "../../../../../components/ui/form/BaseButton.jsx";
 import icons from "../../../../../utils/style/iconFormatStyles.jsx";
-import { fmtPHP } from "../../../../../utils/formatters/formatter.js";
 import PrintPreview from "../../../../../components/ui/print-preview/PrintPreview.jsx";
 import PreviewFormOverlay from "../../../../../components/ui/print-preview/PreviewFormOverlay.jsx";
 import { getPrintLayoutProps } from "../../../../../constants/print-preview/defaultPrintLayout.js";
@@ -258,7 +257,12 @@ export default function PreviewChequeView({
                         }}
                         align="right"
                         initialValue={amount}
-                        formatDisplay={(v) => fmtPHP(Number(v) || 0)}
+                        formatDisplay={(v) =>
+                          Number(v || 0).toLocaleString("en-PH", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })
+                        }
                       />
                     </tr>
                   );

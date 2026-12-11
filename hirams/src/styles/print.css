@@ -7,10 +7,10 @@ html, body {
 /* START CSS OF PURCHASE ORDER */
 @media print {
   .print-bar { display: none !important; }
-  @page {
-    margin: 10mm;
-    size: A4 portrait;
-  }
+  /* No @page here on purpose: PrintPreview injects a single @page rule from
+     the active paper size / orientation / margin settings. A second, fixed
+     rule here would override it and make the browser dialog ignore the
+     margins chosen in the preview menu. */
   html, body {
     margin: 0 !important;
     padding: 0 !important;
@@ -37,8 +37,10 @@ html, body {
     width: 100% !important;
     background: #fff !important;
   }
-  tr { page-break-inside: avoid !important; overflow: hidden !important; }
-  td, th { overflow: hidden !important; }
+  tr { page-break-inside: avoid !important; }
+  /* Do NOT clip table cells here. The cheque fields are positioned with
+     guide-driven CSS transforms; a global `overflow: hidden !important`
+     slices the shifted amount-in-words / payee text at the cell edge. */
 }
 
 .print-center {

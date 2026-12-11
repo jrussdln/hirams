@@ -752,8 +752,27 @@ export default function PrintPreview({
           const lineHeightPx =
             parseFloat(style.lineHeight) ||
             (parseFloat(style.fontSize) || 16) * 1.2;
-          const lastLineCenter =
-            (r.bottom - lineHeightPx / 2 - pageRect.top) / scale;
+          // Measure the LAST RENDERED TEXT LINE, not the cell's bottom edge.
+          // The cell carries padding and `vertical-align: bottom`, so
+          // `bottom - lineHeight/2` sits several pixels off the visible line
+          // and leaves the payee name hanging below the guide.
+          let lastLineRect = null;
+          const walker = document.createTreeWalker(
+            supplierEl,
+            NodeFilter.SHOW_TEXT,
+          );
+          let textNode;
+          while ((textNode = walker.nextNode())) {
+            if (!textNode.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(textNode);
+            const rects = Array.from(range.getClientRects());
+            if (rects.length) lastLineRect = rects[rects.length - 1];
+          }
+          const lastLineCenter = lastLineRect
+            ? (lastLineRect.top + lastLineRect.height / 2 - pageRect.top) /
+              scale
+            : (r.bottom - lineHeightPx / 2 - pageRect.top) / scale;
           // lastLineCenter already includes the currently applied shared shift
           // and supplier offset — remove both before solving for the new one.
           const extra =
@@ -931,12 +950,16 @@ export default function PrintPreview({
   const handlePrint = useReactToPrint({
     contentRef: printRef,
     pageStyle: `
-  @page { size: ${PRINT_W_MM}mm ${PRINT_H_MM}mm; margin: ${bandMode ? "0" : marginCss}; }
-  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
-  table { border-collapse: collapse !important; }
-  tr { page-break-inside: avoid; break-inside: avoid; }
-  .print-editable-add-icon { display: none !important; }
-`,
+      @page {
+        size: ${PRINT_W_MM}mm ${PRINT_H_MM}mm;
+        margin: ${bandMode ? "0" : marginCss};
+      }
+      html, body { margin: 0 !important; padding: 0 !important; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
+      table { border-collapse: collapse !important; }
+      tr { page-break-inside: avoid; break-inside: avoid; }
+      .print-editable-add-icon { display: none !important; }
+    `,
     onBeforePrint: () => {
       const images = printRef.current?.querySelectorAll("img") ?? [];
       return Promise.all(
@@ -997,6 +1020,11 @@ export default function PrintPreview({
       wrapper.style.boxSizing = "border-box";
       wrapper.style.background = "#ffffff";
       wrapper.style.color = "#1E293B";
+      // Cloned children don't inherit custom properties from printRef, so
+      // re-declare the guide offsets on the capture wrapper.
+      Object.entries({ ...footerYVars, ...chequeGuideVars }).forEach(
+        ([key, value]) => wrapper.style.setProperty(key, value),
+      );
       Array.from(node.childNodes).forEach((child) =>
         wrapper.appendChild(child.cloneNode(true)),
       );
@@ -1059,7 +1087,7 @@ export default function PrintPreview({
     } finally {
       setCopyBusy(false);
     }
-  }, [copyBusy, copied, pdfFileName, marginCss, marginWidthMm, PRINT_W_MM]);
+  }, [copyBusy, copied, pdfFileName, marginCss, marginWidthMm, PRINT_W_MM, footerYVars, chequeGuideVars]);
 
   const handleGeneratePdf = useCallback(async () => {
     const nodes = pdfPageRefs.current.slice(0, totalPages).filter(Boolean);
@@ -1872,6 +1900,12 @@ export default function PrintPreview({
                 background: "#ffffff",
                 color: "#1E293B",
                 colorScheme: "light",
+                // Guide drags are measured on the preview page and published
+                // as CSS variables. The print node is a SEPARATE tree, so it
+                // must carry the same variables or every shift falls back to
+                // 0px and printed output ignores the dragged guides.
+                ...footerYVars,
+                ...chequeGuideVars,
               }}
             >
               <div
@@ -2061,6 +2095,10 @@ export default function PrintPreview({
                       colorScheme: "light",
                       display: "flex",
                       flexDirection: "column",
+                      // Same guide-driven offsets as the preview page — the
+                      // PDF capture tree is separate from it.
+                      ...footerYVars,
+                      ...chequeGuideVars,
                     }}
                   >
                     <div
@@ -2265,6 +2303,10 @@ export default function PrintPreview({
             onToggleDrag={() => setDragEnabled((v) => !v)}
             onPrint={() => {
               if (viewMode !== "print") setViewMode("print");
+              // Refresh the main document's @page rule before printing so
+              // browser-native Ctrl+P and copied-global styles use the same
+              // margins as the preview menu.
+              syncPageStyleTag();
               handlePrint();
             }}
             onSavePdf={() => {

@@ -256,6 +256,7 @@ const CustomTable = ({
           >
             {/* HEADER — bg = modal header bg ✅ */}
             <Box
+              data-table-header
               sx={{
                 px: 1.5,
                 py: 0.75,

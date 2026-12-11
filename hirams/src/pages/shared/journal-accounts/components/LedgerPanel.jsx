@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Typography, useTheme } from "@mui/material";
 import {
@@ -656,6 +656,10 @@ function LedgerPanel({
   // is currently folded away.
   const [collapsedIds, setCollapsedIds] = useState(() => new Set());
 
+  // Ref to monitor scroll position and table headers visibility
+  const scrollContainerRef = useRef(null);
+  const [showStickyHeader, setShowStickyHeader] = useState(false);
+
   // The JEV entry line waiting to be re-assigned by TransferEntryModal
   // (null = closed). Set by an entry row's Transfer button; the modal picks
   // the destination account and updates ONLY that entry.
@@ -1073,6 +1077,32 @@ function LedgerPanel({
     });
   }, [treeRows, collapsedIds, searchResult]);
 
+  // Show the column-title clone ONLY when no real table header is on screen.
+  // Checking every header (not just the first one) avoids the duplicate seen
+  // while a later account's own header is visible further down the list.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const sync = () => {
+      const cRect = container.getBoundingClientRect();
+      // The pinned Fund row covers the top 41px — a header hidden behind it
+      // must NOT count as "showing".
+      const pinnedBottom = cRect.top + 41;
+      const headers = container.querySelectorAll("[data-table-header]");
+      const realHeaderVisible = Array.from(headers).some((el) => {
+        const r = el.getBoundingClientRect();
+        const visible = Math.min(r.bottom, cRect.bottom) - Math.max(r.top, pinnedBottom);
+        return visible > 8;
+      });
+      setShowStickyHeader(!realHeaderVisible && container.scrollTop > 0);
+    };
+
+    sync();
+    container.addEventListener("scroll", sync, { passive: true });
+    return () => container.removeEventListener("scroll", sync);
+  }, [filtered]);
+
   // A row can fold only when something is drawn beneath it: linked accounts
   // and/or the entry block that survives the current search.
   const isFoldable = ({ node, depth }) =>
@@ -1470,7 +1500,67 @@ function LedgerPanel({
                 </Box>
               )
             ) : (
-              <Box sx={{ maxHeight: "65vh", overflowY: "auto" }}>
+              <Box sx={{ maxHeight: "65vh", overflowY: "auto" }} ref={scrollContainerRef}>
+                {/* Column-title clone: shown only when no real table header is
+                    meaningfully visible below the pinned Fund row. */}
+                {showStickyHeader && (
+                  <Box
+                    sx={{
+                      position: "sticky",
+                      top: 41, // directly below the sticky Fund row
+                      zIndex: 10,
+                      display: "flex",
+                      alignItems: "center",
+                      px: 1.5,
+                      py: 0.75,
+                      bgcolor: colors.headerBg,
+                      borderBottom: `2px solid ${colors.border}`,
+                      boxShadow: "0 2px 4px rgba(0,0,0,0.06)",
+                    }}
+                  >
+                      <Box
+                        sx={{
+                          width: "40px",
+                          textAlign: "center",
+                          fontWeight: 700,
+                          fontSize: "0.65rem",
+                          color: colors.gray.sec,
+                        }}
+                      >
+                        #
+                      </Box>
+                      <Box sx={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: "0.65rem", color: colors.gray.pri, textTransform: "uppercase" }}>
+                          Date
+                        </Typography>
+                      </Box>
+                      <Box sx={{ flex: 1.2, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: "0.65rem", color: colors.gray.pri, textTransform: "uppercase" }}>
+                          JEV No.
+                        </Typography>
+                      </Box>
+                      <Box sx={{ flex: 2.5, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: "0.65rem", color: colors.gray.pri, textTransform: "uppercase" }}>
+                          Title
+                        </Typography>
+                      </Box>
+                      <Box sx={{ flex: 1.2, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: "0.65rem", color: colors.gray.pri, textTransform: "uppercase" }}>
+                          Debit
+                        </Typography>
+                      </Box>
+                      <Box sx={{ flex: 1.2, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: "0.65rem", color: colors.gray.pri, textTransform: "uppercase" }}>
+                          Credit
+                        </Typography>
+                      </Box>
+                      <Box sx={{ width: "60px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <Typography sx={{ fontWeight: 700, fontSize: "0.65rem", color: colors.gray.pri, textTransform: "uppercase" }}>
+                          Action
+                        </Typography>
+                      </Box>
+                  </Box>
+                )}
                 {filtered.map(({ node, depth }, i) => {
                   const isLinked = !!node.nRecordId;
                   const kidCount = node.children?.length ?? 0;
@@ -1494,7 +1584,26 @@ function LedgerPanel({
                     !collapsedIds.has(rowKeyOf(prev)) &&
                     displayEntriesFor(prev.node, rowKeyOf(prev)).length > 0;
                   return (
-                    <Box key={rowKey}>
+                    <Box
+                      key={rowKey}
+                      sx={
+                        isRootRow
+                          ? {
+                              // Sticky must sit on THIS wrapper: it is the
+                              // direct child of the 65vh scroll container.
+                              // Sticking the row inside it gave no travel —
+                              // an account with no entries of its own makes
+                              // this wrapper exactly one row tall.
+                              position: "sticky",
+                              top: 0,
+                              zIndex: 3,
+                              // Opaque base under the row's translucent tint
+                              // so scrolling rows can't show through.
+                              background: theme.palette.background.paper,
+                            }
+                          : undefined
+                      }
+                    >
                       <Box
                         role={foldable ? "button" : undefined}
                         tabIndex={foldable ? 0 : undefined}

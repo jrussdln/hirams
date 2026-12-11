@@ -163,12 +163,11 @@ export const TOP_SUB_RULERS_GUIDE = {
  * [4] supplier / payee name + amount-in-words left edge (26.33)
  */
 export const CHEQUE_SUB_RULERS_GUIDE = {
-  CHEQUE: [132.1, 140.85, 148.59],
+  CHEQUE: [131.52, 140, 147.73],
 };
 export const CHEQUE_SUB_RULERS_GUIDE_VERTICAL = {
-  CHEQUE: [189.95, 155.07, 167.90, 185.68,26.33],
+  CHEQUE: [187.24, 153.60, 165.67, 182.77,26.33],
 };
-
 /**
  * Paged rows are confined to the vertical band between the two band guides
  * (mm from the page top). No guides → no band → the normal page-margin

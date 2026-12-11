@@ -688,14 +688,14 @@ class DashboardService
 
     /**
      * Stable words of a title after dropping the JEV / boilerplate prefixes.
-     * "CSI - Drone - PGOM-SP" and "Collection for Drone PGOM-SP" both
-     * become "drone pgom sp".
+     * "CSI - Drone - PGOM-SP", "Collection for Drone PGOM-SP" and
+     * "Collection from CSI - Drone - PGOM-SP" all become "drone pgom sp".
      */
     private function descriptorKey(?string $title): string
     {
         $stop = array_merge(
             array_keys($this->monthWords()),
-            ['csi', 'collection', 'for', 'of', 'the', 'and', 'a', 'an', 'to', 'in', 'on', 'by', 'payment', 'jev']
+            ['csi', 'collection', 'from', 'for', 'of', 'the', 'and', 'a', 'an', 'to', 'in', 'on', 'by', 'payment', 'jev']
         );
         $words = preg_split('/[^a-z0-9]+/', strtolower((string) $title), -1, PREG_SPLIT_NO_EMPTY);
         $words = array_values(array_filter(
