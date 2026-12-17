@@ -202,14 +202,29 @@ export default function useArchive() {
 
   // ── Filter Logic ────────────────────────────────────────────────────────
   const filteredTransactions = useMemo(() => {
-    const searchLower = debouncedSearch.toLowerCase();
+    const searchLower = debouncedSearch.toLowerCase().trim();
+    const pesoText = (v) =>
+      v == null || v === ""
+        ? ""
+        : `₱ ${Number(v).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`;
     return transactions.filter((t) => {
+      // Search across every value visible in the table columns
       const matchesSearch =
         !searchLower ||
-        t.transactionId?.toLowerCase().includes(searchLower) ||
-        t.transactionName?.toLowerCase().includes(searchLower) ||
-        t.clientName?.toLowerCase().includes(searchLower) ||
-        t.companyName?.toLowerCase().includes(searchLower);
+        [
+          t.transactionId, // code beside the title
+          t.transactionName, // Transaction (title)
+          t.clientName, // client ➟ company badge
+          t.companyName, // client ➟ company badge
+          t.previous_status_label, // PREVIOUS caption
+          t.dTotalABC, // ABC
+          pesoText(t.dTotalABC), // ABC (formatted)
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(searchLower));
       if (!matchesSearch) return false;
 
       const txnCode = String(t.status_code ?? "");

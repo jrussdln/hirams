@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Reports\DashboardController;
 use App\Http\Controllers\Api\Purchasing\DirectCostController;
 use App\Http\Controllers\Api\Purchasing\DirectCostOptionsController;
 use App\Http\Controllers\Api\Reports\ExportController;
+use App\Http\Controllers\Api\Reports\ReportController;
 use App\Http\Controllers\Api\Purchasing\InventoryController;
 use App\Http\Controllers\Api\Purchasing\ItemPricingController;
 use App\Http\Controllers\Api\Finance\JevController;
@@ -99,6 +100,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('total-metrics', [DashboardController::class, 'totalMetrics']);
         Route::get('ongoing-transactions', [DashboardController::class, 'ongoingTransactions']);
         Route::get('collectibles-collection', [DashboardController::class, 'collectiblesCollection']);
+    });
+
+    // ── REPORTS ───────────────────────────────────────────────
+    Route::prefix('reports')->group(function () {
+        Route::get('top-grossing-clients', [ReportController::class, 'topGrossingClients']);
     });
 
     // ── USERS ───────────────────────────────────────────────
@@ -247,6 +253,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('direct-cost-options/{costOptionId}/costs', [DirectCostOptionsController::class, 'costs']);
     Route::post('direct-cost-options/{costOptionId}/transfer', [DirectCostOptionsController::class, 'transfer']);
     Route::apiResource('direct-cost-options', DirectCostOptionsController::class);
+    // Declared before the apiResource so /direct-cost/{id}/status is not
+    // swallowed by the resource's /direct-cost/{direct_cost} routes.
+    Route::patch('direct-cost/{id}/status', [DirectCostController::class, 'approve']);
+    Route::patch('direct-cost/{id}/voucher', [DirectCostController::class, 'linkVoucher']);
     Route::apiResource('direct-cost', DirectCostController::class);
 
     // ── EXPORTS ─────────────────────────────────────────────

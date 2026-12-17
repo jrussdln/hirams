@@ -15,6 +15,7 @@ import InventoryNavSection from "./navigations/InventoryNav";
 import ArchiveNavSection from "./navigations/ArchiveNav";
 import ItemPurchasingNavSection from "./navigations/ItemPurchasingNav";
 import JevNavSection from "./navigations/JevNav";
+import ReportsNavSection from "./navigations/ReportsNav";
 export const buildNavItems = () => ({
   overview: [
     {
@@ -82,5 +83,12 @@ export const buildNavItems = () => ({
         to: "/journal-account",
       },
     ],
+    // ── Reports (management-only, static, no counts) ──
+    // Sub-items come from the report_items mapping via ReportsNavSection.
+    reports: {
+      type: "nav",
+      key: "reports",
+      component: ReportsNavSection,
+    },
   },
 });

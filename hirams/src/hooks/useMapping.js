@@ -38,6 +38,9 @@ const parseData = (data, setters) => {
     setItemPurchasingStatusFinance,
     setEwtBypassType,
     setUnitPriceStatus,
+    setDirectCostStatus,
+    setReportItems,
+    setSalesSubItems,
 
     setRemovedFromCartStatus,
   } = setters;
@@ -89,6 +92,11 @@ const parseData = (data, setters) => {
   // The purchase price status: A = Active (it counts), P = Pending,
   // C = Cancelled (it does not count).
   setUnitPriceStatus(data.unit_price_status || {});
+  // A → Active, P → Pending — printed under each direct-cost row.
+  setDirectCostStatus(data.direct_cost_status || {});
+  // Report items for the management-only Reports sidebar section.
+  setReportItems(data.report_items || {});
+  setSalesSubItems(data.sales_sub_items || {});
   setRemovedFromCartStatus(data.removed_from_cart_status || {});
 };
 
@@ -135,6 +143,12 @@ export default function useMapping() {
   // The purchase price status — A = Active (the price counts),
   // P = Pending (proposed, does not count yet), C = Cancelled.
   const [unitPriceStatus, setUnitPriceStatus] = useState({});
+  // Direct cost status: A = Active (management), P = Pending (everyone else).
+  const [directCostStatus, setDirectCostStatus] = useState({});
+  // Report item codes/labels (e.g. S → Sales) from config/mappings.php.
+  const [reportItems, setReportItems] = useState({});
+  // Sub-items under Sales (e.g. T → Top Grossing).
+  const [salesSubItems, setSalesSubItems] = useState({});
 
   const [removedFromCartStatus, setRemovedFromCartStatus] = useState({});
 
@@ -173,6 +187,9 @@ export default function useMapping() {
     setItemPurchasingStatusFinance,
     setEwtBypassType,
     setUnitPriceStatus,
+    setDirectCostStatus,
+    setReportItems,
+    setSalesSubItems,
 
     setRemovedFromCartStatus,
   };
@@ -196,7 +213,20 @@ export default function useMapping() {
       const cachedHasSplitMap =
         cached.jev_status_pending_clearance &&
         Object.keys(cached.jev_status_pending_clearance).length > 0;
-      if (!(cachedHasPendingInJevStatus && !cachedHasSplitMap)) {
+      // A cache saved before direct_cost_status was added has no direct-cost
+      // letters at all — refresh it too, or the modal prints no status label.
+      const cachedHasDirectCostStatus =
+        Object.keys(cached.direct_cost_status || {}).length > 0;
+      // A cache saved before report_items / sales_sub_items were added has
+      // no report letters — refresh it too, or the Reports nav is empty.
+      const cachedHasReportItems =
+        Object.keys(cached.report_items || {}).length > 0 &&
+        Object.keys(cached.sales_sub_items || {}).length > 0;
+      if (
+        !(cachedHasPendingInJevStatus && !cachedHasSplitMap) &&
+        cachedHasDirectCostStatus &&
+        cachedHasReportItems
+      ) {
         return; // ← cache is fine, skip API call entirely
       }
       // Fall through to fetch fresh mappings and update state/cache.
@@ -254,6 +284,9 @@ export default function useMapping() {
     itemPurchasingStatusFinance,
     ewtBypassType,
     unitPriceStatus,
+    directCostStatus,
+    reportItems,
+    salesSubItems,
     removedFromCartStatus,
   };
 }

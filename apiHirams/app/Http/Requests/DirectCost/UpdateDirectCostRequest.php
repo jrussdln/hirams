@@ -16,6 +16,7 @@ class UpdateDirectCostRequest extends FormRequest
         return [
             'nTransactionID'      => 'required|integer',
             'nDirectCostOptionID' => 'required|integer',
+            'nVoucherID'         => 'nullable|integer',
             'dAmount'             => 'required|numeric',
         ];
     }

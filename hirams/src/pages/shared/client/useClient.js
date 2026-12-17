@@ -190,15 +190,20 @@ export default function useClient() {
       : allClients;
     const q = search.trim().toLowerCase();
     if (!q) return result;
-    return result.filter(
-      (c) =>
-        c.name?.toLowerCase().includes(q) ||
-        c.nickname?.toLowerCase().includes(q) ||
-        c.tin?.toLowerCase().includes(q) ||
-        c.address?.toLowerCase().includes(q) ||
-        c.businessStyle?.toLowerCase().includes(q) ||
-        c.contactPerson?.toLowerCase().includes(q) ||
-        c.contactNumber?.toLowerCase().includes(q),
+    return result.filter((c) =>
+      [
+        c.name, // Name (primary)
+        c.nickname, // Name (secondary)
+        c.transactionsCount > 0 &&
+          `${c.transactionsCount} transaction${c.transactionsCount === 1 ? "" : "s"}`, // Name (transaction count)
+        c.address, // Address/TIN (primary)
+        c.tin, // Address/TIN (secondary)
+        c.contactPerson, // Contact Person (primary)
+        c.contactNumber, // Contact Person (secondary)
+        c.businessStyle,
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q)),
     );
   }, [allClients, selectedStatusCode, search]);
 

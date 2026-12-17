@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Typography, useTheme } from "@mui/material";
-import { Replay } from "@mui/icons-material";
+import { Replay, ArticleOutlined, DescriptionOutlined } from "@mui/icons-material";
+import MiniBaseButton from "../../../components/ui/form/MiniBaseButton";
 import PageLayout from "../../../components/layouts/page/content-page";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import TransactionDetails from "../transactions/components/TransactionDetails";
@@ -12,6 +13,7 @@ import DeleteVerificationModal from "../transactions/modal/DeleteVerificationMod
 import TransactionActionModal from "../transactions/modal/TransactionActionModal";
 import GetSuggestionsModal from "../canvas/modal/GetSuggestionsModal";
 import DirectCostModal from "../transactions/modal/DirectCostModal";
+import CostBreakdownModal from "../pricing/modal/CostBreakdownModal";
 import ArchiveModal from "../archive/modal/ArchiveModal";
 import JEVConfirmationModal from "../journal-entry-voucher/modal/JEVConfirmationModal";
 import { JEV_CONFIRM_STYLES } from "../../../utils/style/sharedConfirmStyles.jsx";
@@ -151,7 +153,13 @@ export default function CollectionView(props) {
     actionModal,
     setActionModal,
     directCostModalOpen,
+    directCostCount,
     setDirectCostModalOpen,
+    isCostBreakdownOpen,
+    setIsCostBreakdownOpen,
+    pricingSet,
+    unitSellingPrices,
+    pricingTaxes,
     createJevConfirmOpen,
     setCreateJevConfirmOpen,
     finalizeJevConfirmOpen,
@@ -236,7 +244,11 @@ export default function CollectionView(props) {
 
   // Procurement (Officer & TL) and Account Officers (AO & AOTL) are
   // read-only viewers on the For Collection page — no right-side actions.
-  const isCollectionViewer = isProcurement || isAccountOfficer;
+  // A COMPLETED archive exception: that read-only workspace still shows the
+  // Cost Breakdown footer button, so viewers keep access to the pricing
+  // report the transaction completed with.
+  const isCollectionViewer =
+    !isArchiveView && (isProcurement || isAccountOfficer);
 
   const [unarchiveOpen, setUnarchiveOpen] = useState(false);
 
@@ -288,6 +300,68 @@ export default function CollectionView(props) {
           : `${currentStatusLabel || ""} / ${transactionCode || ""}`
       }
       scrollRef={scrollRef}
+      subFooter={
+        !isCollectionViewer ? (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              width: "100%",
+              height: "100%",
+              padding: "0 1rem",
+            }}
+          >
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.75,
+                pr: 1,
+              }}
+            >
+              <ArticleOutlined sx={{ fontSize: "0.8rem", color: "white", display: "flex", alignItems: "center" }} />
+              <Typography
+                sx={{
+                  fontSize: "0.65rem",
+                  fontWeight: 700,
+                  color: "white",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.025em",
+                }}
+              >
+                RELATED PAGES
+              </Typography>
+            </Box>
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              {(isManagement || isAccountOfficer || isFinanceOfficer) && !isCompareActive && (
+                <MiniBaseButton
+                  label="Direct Cost"
+                  icon={icons.quote}
+                  color="white"
+                  bg="rgba(255, 255, 255, 0.15)"
+                  border="rgba(255, 255, 255, 0.3)"
+                  hoverBg="rgba(255, 255, 255, 0.25)"
+                  onClick={() => setDirectCostModalOpen(true)}
+                  badgeCount={directCostCount}
+                />
+              )}
+              {!isCompareActive && !statusChangedAlert && (
+                <MiniBaseButton
+                  label="Cost Breakdown"
+                  icon={icons.breakdown}
+                  color="white"
+                  bg="rgba(255, 255, 255, 0.15)"
+                  border="rgba(255, 255, 255, 0.3)"
+                  hoverBg="rgba(255, 255, 255, 0.25)"
+                  onClick={() => setIsCostBreakdownOpen(true)}
+                  disabled={itemsLoading}
+                />
+              )}
+            </Box>
+          </div>
+        ) : null
+      }
       headerRight={
         !limitedContent ? (
           <div
@@ -352,14 +426,6 @@ export default function CollectionView(props) {
       footerRActions={
         isCollectionViewer ? null : (
         <>
-         {!isCompareActive && isAssignedToMe && (
-            <BaseButton
-              label="Direct Cost"
-              icon={icons.quote}
-              onClick={() => setDirectCostModalOpen(true)}
-              actionColor="breakdown"
-            />
-          )}
           {/* Finalize / Undo Finalize sits BEFORE the complete button — an
               active JEV must be undoable right beside "Transaction
               Completed". */}
@@ -704,6 +770,16 @@ export default function CollectionView(props) {
         transaction={transaction}
         isManagement={isManagement || isAccountOfficer}
         isPricingSetting={true}
+      />
+      <CostBreakdownModal
+        open={isCostBreakdownOpen}
+        onClose={() => setIsCostBreakdownOpen(false)}
+        transaction={transaction}
+        selectedSet={pricingSet}
+        items={items}
+        unitSellingPrices={unitSellingPrices}
+        clientName={transaction?.clientName}
+        taxes={pricingTaxes}
       />
       <JEVConfirmationModal
         open={createJevConfirmOpen}

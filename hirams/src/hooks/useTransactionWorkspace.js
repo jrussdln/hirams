@@ -287,6 +287,13 @@ export default function useTransactionWorkspace() {
   const [showJev, setShowJev] = useState(false);
   const [jevToggling, setJevToggling] = useState(false);
   const [directCostModalOpen, setDirectCostModalOpen] = useState(false);
+  const [directCostCount, setDirectCostCount] = useState(0);
+  // Cost Breakdown reads the chosen pricing set, its unit selling prices and
+  // the per-item taxes — the same payload the canvas workspace hands to
+  // CostBreakdownModal, kept here so the purchase screen can open it too.
+  const [isCostBreakdownOpen, setIsCostBreakdownOpen] = useState(false);
+  const [pricingSet, setPricingSet] = useState(null);
+  const [pricingTaxes, setPricingTaxes] = useState({});
   const [createJevConfirmOpen, setCreateJevConfirmOpen] = useState(false);
   const [finalizeJevConfirmOpen, setFinalizeJevConfirmOpen] = useState(false);
   const [completeModalOpen, setCompleteModalOpen] = useState(false);
@@ -978,17 +985,17 @@ export default function useTransactionWorkspace() {
   }, [forCollection, totalCollectibleValue, cItemType]);
 
   useEffect(() => {
-    if (!transaction?.nTransactionId || !forCollection || directCostModalOpen)
+    if (!transaction?.nTransactionId || directCostModalOpen)
       return;
     let active = true;
 
     (async () => {
-      // Set the derived values immediately. Direct-cost loading should not be
-      // able to leave the collection deductions stale or at zero.
-      setCollectionEwt(
-        calculateCollectionEWT(totalCollectibleValue, cItemType),
-      );
-      setCollectionRetention(0);
+      if (forCollection) {
+        setCollectionEwt(
+          calculateCollectionEWT(totalCollectibleValue, cItemType),
+        );
+        setCollectionRetention(0);
+      }
 
       try {
         // Fetch the option names fresh. A cached option list can be stale when
@@ -1023,17 +1030,20 @@ export default function useTransactionWorkspace() {
         };
 
         const costs = costsRes.directCosts || costsRes.data || costsRes || [];
-        let retention = 0;
-        costs.forEach((c) => {
-          const name = nameOf(c.nDirectCostOptionID, c);
-          const amt = Number(c.dAmount || 0);
-          if (name.includes("retention")) retention += amt;
-        });
+        const pendingCount = costs.filter(c => String(c.cStatus || "").trim() === "P").length;
+        setDirectCostCount(pendingCount);
 
-        setCollectionRetention(retention);
+        if (forCollection) {
+          let retention = 0;
+          costs.forEach((c) => {
+            const name = nameOf(c.nDirectCostOptionID, c);
+            const amt = Number(c.dAmount || 0);
+            if (name.includes("retention")) retention += amt;
+          });
+          setCollectionRetention(retention);
+        }
       } catch (err) {
         console.error("Failed to fetch EWT/Retention:", err);
-        // EWT was already set before the direct-cost request.
       }
     })();
 
@@ -1199,6 +1209,13 @@ export default function useTransactionWorkspace() {
       .then((res) => {
         if (!active) return;
         const chosen = (res.data ?? []).find((s) => s.bChosen === 1);
+        // The Cost Breakdown modal prints the chosen set's name beside the
+        // transaction code, so keep the set itself and not just its total.
+        setPricingSet(
+          chosen
+            ? { id: chosen.nPricingSetId, name: chosen.strName }
+            : null,
+        );
         // The collectible figure is the transaction ABC — the number the
         // transaction detail prints — with the pricing set total only as a
         // fallback for records that have no ABC stored yet.
@@ -1231,23 +1248,28 @@ export default function useTransactionWorkspace() {
         if (!chosen) {
           if (active) {
             setSellingPrices({});
+            setPricingTaxes({});
             setCollectionTax(calculateCollectionTax(totalCollectibleValue));
           }
           return;
         }
         const res = await PricingAPI.getItemPricings(chosen.nPricingSetId);
         const map = {};
+        const taxMap = {};
         (res.itemPricings || []).forEach((p) => {
           map[p.nTransactionItemId] = Number(p.dUnitSellingPrice || 0);
+          taxMap[p.nTransactionItemId] = p.tax ?? 0;
         });
         if (active) {
           setSellingPrices(map);
+          setPricingTaxes(taxMap);
           setCollectionTax(calculateCollectionTax(totalCollectibleValue));
         }
       } catch (err) {
         console.error("Failed to fetch unit selling prices:", err);
         if (active) {
           setSellingPrices({});
+          setPricingTaxes({});
         }
       }
     })();
@@ -1329,6 +1351,14 @@ export default function useTransactionWorkspace() {
     confirmDrPrint,
     confirmSiPrint,
     directCostModalOpen,
+    directCostCount,
+    isCostBreakdownOpen,
+    setIsCostBreakdownOpen,
+    pricingSet,
+    // Named for the modal's prop — the workspace calls this map `sellingPrices`
+    // because the collection payment summary shares it.
+    unitSellingPrices: sellingPrices,
+    pricingTaxes,
     createJevConfirmOpen,
     setCreateJevConfirmOpen,
     finalizeJevConfirmOpen,

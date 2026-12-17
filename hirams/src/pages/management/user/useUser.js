@@ -231,17 +231,36 @@ export default function useUser() {
   const filteredUsers = useMemo(() => {
     let result = users;
 
-    // Search across multiple fields
+    // Search across every value visible in the table columns
     if (debouncedSearch) {
       const q = debouncedSearch.toLowerCase().trim();
-      result = result.filter(
-        (u) =>
-          u.fullName.toLowerCase().includes(q) ||
-          u.email?.toLowerCase().includes(q) ||
-          u.username?.toLowerCase().includes(q) ||
-          u.firstName.toLowerCase().includes(q) ||
-          u.lastName.toLowerCase().includes(q),
-      );
+      result = result.filter((u) => {
+        const statusText = deriveStatusDisplay(u, {
+          activeStatusKey,
+          forApprovalStatusKey,
+          statuses,
+        }).text;
+
+        // User · Sex · Type/Status · Contact — all rendered cell values
+        return [
+          u.fullName, // User (primary)
+          u.nickname, // User (secondary)
+          u.username, // User (secondary, "@username")
+          `@${u.username}`,
+          u.firstName,
+          u.middleName,
+          u.lastName,
+          u.sex, // Sex
+          u.type, // Type/Status (primary)
+          u.statusText, // Type/Status (secondary)
+          statuses[u.statusCode], // Type/Status (label)
+          statusText, // Type/Status (Online / Active Xm ago / Offline)
+          u.phoneNumber, // Contact
+          u.email, // Contact
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(q));
+      });
     }
 
     // Apply status tab filter
@@ -250,7 +269,7 @@ export default function useUser() {
     }
 
     return result;
-  }, [users, selectedStatusCode, debouncedSearch]);
+  }, [users, selectedStatusCode, debouncedSearch, activeStatusKey, forApprovalStatusKey, statuses]);
 
   const getStatusDisplay = useCallback(
     (row) =>

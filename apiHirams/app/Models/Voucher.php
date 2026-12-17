@@ -44,6 +44,13 @@ class Voucher extends Model
     {
         return $this->hasMany(VoucherSupplier::class, 'nVoucherId', 'nVoucherId');
     }
+
+    /** Direct-cost rows that created/are linked to this voucher. */
+    public function directCosts()
+    {
+        return $this->hasMany(DirectCost::class, 'nVoucherID', 'nVoucherId');
+    }
+
     public function company()
     {
         return $this->belongsTo(Company::class, 'nCompanyId', 'nCompanyId');

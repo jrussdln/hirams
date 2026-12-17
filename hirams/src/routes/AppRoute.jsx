@@ -56,6 +56,7 @@ const TransactionForCollection = lazyPage("/transaction-for-collection"); //DONE
 const TransactionVoucher = lazyPage("/voucher"); //DONE - NV
 const VoucherUpdateView = lazyPage("/voucher-update");
 const JournalAccount = lazyPage("/journal-account"); //DONE - NV
+const Reports = lazyPage("/reports");
 const JournalEntryVoucher = lazyPage("/journal-entry-voucher");
 const JEVUpdate = lazyPage("/jev-update");
 const ItemPurchasingView = lazyPage("/item-purchasing"); //DONE - NV
@@ -64,6 +65,7 @@ const PreviewPO = lazyPage("/preview-po");
 const PreviewPricing = lazyPage("/preview-pricing");
 const PreviewVoucher = lazyPage("/preview-voucher");
 const PreviewCheque = lazyPage("/preview-cheque");
+const Preview2307 = lazyPage("/preview-2307");
 const PreviewDR = lazyPage("/preview-dr");
 const PreviewSI = lazyPage("/preview-si");
 const Help = lazyPage("/help");
@@ -258,6 +260,7 @@ export default function AppRoute() {
                       { path: "/assignee", element: <Assignee /> },
                       { path: "/inventory", element: <Inventory /> },
                       { path: "/journal-account", element: <JournalAccount /> },
+                      { path: "/reports", element: <Reports /> },
                       { path: "/journal-entry-voucher", element: <JournalEntryVoucher /> },
                       { path: "/jev-update", element: <JEVUpdate /> },
                       {
@@ -277,6 +280,7 @@ export default function AppRoute() {
                       { path: "/preview-pricing", element: <PreviewPricing /> },
                       { path: "/preview-voucher", element: <PreviewVoucher /> },
                       { path: "/preview-cheque", element: <PreviewCheque /> },
+                      { path: "/preview-2307", element: <Preview2307 /> },
                       { path: "/preview-dr", element: <PreviewDR /> },
                       { path: "/preview-si", element: <PreviewSI /> },
                     ],

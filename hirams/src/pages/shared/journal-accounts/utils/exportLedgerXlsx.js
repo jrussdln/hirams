@@ -22,6 +22,10 @@
  * Particulars mirrors the panel's resolution: the JEV's own title leads,
  * falling back to the counterpart account names, and a journal saved
  * without a title says so.
+ *
+ * `exportAccountsReportXlsx` reuses the very same sheet layout to bundle
+ * several accounts into one workbook (one sheet per checked account) —
+ * the "Generate Report" flow on the chart of accounts.
  */
 import * as XLSX from "xlsx";
 
@@ -82,23 +86,58 @@ const counterpartNamesOf = (entry, byJev, nameById) => {
     .map((s) => nameById[s.nJournalAccountId] ?? "—");
 };
 
-/**
- * Builds the workbook and downloads it. Returns the file name that was
- * written, so the caller can name it in the success toast.
- */
-export const exportLedgerXlsx = ({
-  account,
+const safeName = (s) => String(s).replace(/[\\/:*?"<>|]/g, "-").trim();
+
+// Excel forbids : \ / ? * [ ] in sheet names and caps them at 31 chars.
+// `used` de-duplicates repeated account names across the workbook.
+const safeSheetName = (s, used) => {
+  const base = safeName(s).replace(/[\[\]]/g, "-").slice(0, 31) || "Account";
+  let name = base;
+  let n = 2;
+  while (used.has(name.toLowerCase())) {
+    const suffix = ` (${n++})`;
+    name = base.slice(0, 31 - suffix.length) + suffix;
+  }
+  used.add(name.toLowerCase());
+  return name;
+};
+
+// Top-level (root) account of any node — walk the parent chain through the
+// full chart. Used to fold a checked child into its parent group's sheet.
+const rootAccountOf = (account, byId) => {
+  let cur = account;
+  const seen = new Set([account?.id]);
+  while (
+    cur?.nParentAccountId &&
+    byId[cur.nParentAccountId] &&
+    !seen.has(cur.nParentAccountId)
+  ) {
+    seen.add(cur.nParentAccountId);
+    cur = byId[cur.nParentAccountId];
+  }
+  return cur;
+};
+
+// Money format on the given (0-based) columns of a generated worksheet.
+const applyMoneyFormat = (ws, cols) => {
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  for (let r = range.s.r; r <= range.e.r; r++) {
+    cols.forEach((c) => {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })];
+      if (cell && typeof cell.v === "number") cell.z = "#,##0.00";
+    });
+  }
+};
+
+// ── Shared context ───────────────────────────────────────────────────────
+// Filters + indexes built once, then reused for every sheet of a report.
+const buildExportCtx = ({
   allAccounts = [],
   jevEntries = [],
   jevActiveKey = "A",
   dateRange = null,
-  // nJEVId → nCompanyId fallback map (built by LedgerPanel from the voucher
-  // + inventory fetches) — used when the nested JEV payload can't name a
-  // company. Same map the on-screen company filter consults.
   companyIdByJevId = {},
 }) => {
-  if (!account) return null;
-
   const activeStatus = String(jevActiveKey ?? "").trim() || "A";
   const { from, to, companyIds } = dateRange || {};
 
@@ -155,16 +194,32 @@ export const exportLedgerXlsx = ({
   });
 
   const nameById = {};
+  const byId = {};
   allAccounts.forEach((a) => {
     nameById[a.id] = a.accountName;
+    byId[a.id] = a;
   });
+
+  // The date window, in words — the same wording as the panel's date chip.
+  const rangeActive = !!(from || to);
+  const f = from ? formatDay(from) : null;
+  const t = to ? formatDay(to) : null;
+  const rangeText = !rangeActive
+    ? "All dates"
+    : f && t
+      ? (f === t ? f : `${f} - ${t}`)
+      : (f ? `From ${f}` : `To ${t}`);
+
+  return { allAccounts, byAccount, byJev, nameById, byId, rangeText };
+};
+
+// ── One sheet ────────────────────────────────────────────────────────────
+const buildLedgerSheet = (account, ctx) => {
+  const { allAccounts, byAccount, byJev, nameById, byId, rangeText } = ctx;
+  if (!account) return null;
   nameById[account.id] = account.accountName;
 
   // Account path — walk up the chart from the reported account.
-  const byId = {};
-  allAccounts.forEach((a) => {
-    byId[a.id] = a;
-  });
   const pathParts = [account.accountName];
   {
     const seen = new Set([account.id]);
@@ -177,16 +232,6 @@ export const exportLedgerXlsx = ({
   }
   const accountPath = pathParts.join(" / ");
 
-  // The date window, in words — the same wording as the panel's date chip.
-  const rangeActive = !!(from || to);
-  const f = from ? formatDay(from) : null;
-  const t = to ? formatDay(to) : null;
-  const rangeText = !rangeActive
-    ? "All dates"
-    : f && t
-      ? (f === t ? f : `${f} - ${t}`)
-      : (f ? `From ${f}` : `To ${t}`);
-
   // ── Sheet body ──────────────────────────────────────────────────────
   const COLUMNS = ["Date", "JEV No.", "Particulars", "Debit", "Credit"];
   const aoa = [[accountPath], [rangeText], [], COLUMNS];
@@ -197,6 +242,9 @@ export const exportLedgerXlsx = ({
   ];
 
   const grand = { from: 0, to: 0, net: 0 };
+  // Row indices whose Debit + Credit cells (columns D:E) become one merged
+  // cell carrying the balance — one per block, plus the grand total below.
+  const merges = [];
 
   sections.forEach(({ node }) => {
     const entries = byAccount[node.id] || [];
@@ -245,28 +293,37 @@ export const exportLedgerXlsx = ({
     grand.from += blockFrom;
     grand.to += blockTo;
     aoa.push(["TOTAL", "", "", Math.abs(blockFrom), blockTo]);
+
+    // Balance row directly under TOTAL — the two amount columns are merged
+    // into a single cell holding this block's net (credits − debits).
+    const blockBalanceRow = aoa.length;
+    aoa.push(["Balance", "", "", blockTo + blockFrom]);
+    merges.push({
+      s: { r: blockBalanceRow, c: 3 },
+      e: { r: blockBalanceRow, c: 4 },
+    });
+
     aoa.push([]); // blank spacer between blocks
   });
 
   // GRAND TOTAL over every block the report holds — the real signed net,
   // same rule the violet banner's Total on screen follows. Amounts print
   // without a minus sign, like the ledger table.
-  let balanceRow = -1;
   if (grand.from || grand.to) {
     aoa.push(["GRAND TOTAL", "", "", Math.abs(grand.from), grand.to]);
     // The row under it carries the net balance. The Debit and Credit cells
     // of THIS row are merged into one and hold that balance value.
-    balanceRow = aoa.length;
+    const grandBalanceRow = aoa.length;
     aoa.push(["TOTAL BALANCE", "", "", Math.abs(grand.to + grand.from)]);
+    merges.push({
+      s: { r: grandBalanceRow, c: 3 },
+      e: { r: grandBalanceRow, c: 4 },
+    });
   }
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
 
-  if (balanceRow >= 0) {
-    ws["!merges"] = [
-      { s: { r: balanceRow, c: 3 }, e: { r: balanceRow, c: 4 } },
-    ];
-  }
+  if (merges.length) ws["!merges"] = merges;
 
   // Column widths — Particulars is the wide one, money columns fixed.
   ws["!cols"] = [
@@ -289,13 +346,158 @@ export const exportLedgerXlsx = ({
     }
   }
 
+  return ws;
+};
+
+/**
+ * Single-account export (the ledger's Export button). Builds the workbook
+ * and downloads it. Returns the file name written, for the success toast.
+ */
+export const exportLedgerXlsx = ({
+  account,
+  allAccounts = [],
+  jevEntries = [],
+  jevActiveKey = "A",
+  dateRange = null,
+  // nJEVId → nCompanyId fallback map (built by LedgerPanel from the voucher
+  // + inventory fetches) — used when the nested JEV payload can't name a
+  // company. Same map the on-screen company filter consults.
+  companyIdByJevId = {},
+}) => {
+  if (!account) return null;
+
+  const ctx = buildExportCtx({
+    allAccounts,
+    jevEntries,
+    jevActiveKey,
+    dateRange,
+    companyIdByJevId,
+  });
+  const ws = buildLedgerSheet(account, ctx);
+
   const wb = XLSX.utils.book_new();
-  // Excel caps sheet names at 31 characters.
-  XLSX.utils.book_append_sheet(wb, ws, account.accountName.slice(0, 31) || "Ledger");
+  XLSX.utils.book_append_sheet(
+    wb,
+    ws,
+    safeSheetName(account.accountName || "Ledger", new Set()),
+  );
 
   // "Payables - EWT from Suppliers (Sep 1, 2026 - Sep 30, 2026).xlsx"
-  const safeName = (s) => String(s).replace(/[\\/:*?"<>|]/g, "-").trim();
-  const fileName = safeName(`${account.accountName} (${rangeText})`) + ".xlsx";
+  const fileName = safeName(`${account.accountName} (${ctx.rangeText})`) + ".xlsx";
+  XLSX.writeFile(wb, fileName);
+  return fileName;
+};
+
+/**
+ * Front sheet of the generated report — one row per CHECKED PARENT only.
+ * Each row rolls the parent's own entries up with every linked account
+ * beneath it (the exact set its detail sheet carries), showing just
+ * Debit / Credit / Balance, then one grand total row.
+ */
+const buildSummarySheet = (parents, ctx) => {
+  const { byAccount, allAccounts, rangeText } = ctx;
+  const aoa = [
+    ["Journal Accounts Report — Summary"],
+    [`${rangeText} · All companies`],
+    [],
+    ["Parent account", "Debit", "Credit", "Balance"],
+  ];
+
+  const grand = { debit: 0, credit: 0, balance: 0 };
+  parents.forEach((parent) => {
+    // Parent + its whole linked subtree — same walk buildLedgerSheet uses.
+    const ids = new Set([parent.id]);
+    flatten(linkedChildrenOf(parent, allAccounts)).forEach(({ node }) =>
+      ids.add(node.id),
+    );
+
+    let debit = 0;
+    let credit = 0;
+    ids.forEach((id) => {
+      (byAccount[id] || []).forEach((e) => {
+        const amt = Number(e.dAmount) || 0;
+        if (amt < 0) debit += Math.abs(amt);
+        else credit += amt;
+      });
+    });
+    const balance = credit - debit;
+    grand.debit += debit;
+    grand.credit += credit;
+    grand.balance += balance;
+
+    aoa.push([parent.accountName, debit, credit, balance]);
+  });
+
+  if (parents.length === 0) {
+    aoa.push(["No parent accounts were checked."]);
+  }
+  aoa.push([]);
+  aoa.push(["GRAND TOTAL", grand.debit, grand.credit, grand.balance]);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [{ wch: 38 }, { wch: 14 }, { wch: 14 }, { wch: 14 }];
+  applyMoneyFormat(ws, [1, 2, 3]);
+  return ws;
+};
+
+/**
+ * "Generate Report" on the chart of accounts — a Summary sheet followed by
+ * one ledger sheet per CHECKED PARENT (top-level account). Checking a child
+ * alone does not add its parent to the report. Current calendar year only,
+ * all companies. Returns the file name written, for the success toast.
+ */
+export const exportAccountsReportXlsx = ({
+  accounts = [],
+  allAccounts = [],
+  jevEntries = [],
+  jevActiveKey = "A",
+}) => {
+  const picked = accounts.filter(Boolean);
+  if (picked.length === 0) return null;
+
+  // The chart report is a current-year report: only JEV lines whose date
+  // falls in this calendar year reach the Summary or any parent sheet.
+  const year = new Date().getFullYear();
+  const ctx = buildExportCtx({
+    allAccounts,
+    jevEntries,
+    jevActiveKey,
+    dateRange: {
+      from: `${year}-01-01`,
+      to: `${year}-12-31`,
+      companyIds: ["all"],
+    },
+    companyIdByJevId: {}, // all companies
+  });
+
+  // A "parent" is a top-level account: its own root is itself. Only a
+  // checked parent gets a Summary row and a sheet of its own.
+  const byId = ctx.byId;
+  const parents = picked.filter(
+    (account) => rootAccountOf(account, byId)?.id === account.id,
+  );
+  const order = new Map(allAccounts.map((a, i) => [a.id, i]));
+  parents.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+
+  const wb = XLSX.utils.book_new();
+  const used = new Set(["summary"]);
+
+  // Sheet 1 — Debit / Credit / Balance totals of the checked parents only.
+  XLSX.utils.book_append_sheet(wb, buildSummarySheet(parents, ctx), "Summary");
+
+  // One detail sheet per checked parent, including its linked accounts.
+  parents.forEach((parent) => {
+    const ws = buildLedgerSheet(parent, ctx);
+    if (!ws) return;
+    XLSX.utils.book_append_sheet(
+      wb,
+      ws,
+      safeSheetName(parent.accountName || "Account", used),
+    );
+  });
+
+  // "Journal Accounts Report (Jan 1, 2026 - Dec 31, 2026).xlsx"
+  const fileName = safeName(`Journal Accounts Report (${ctx.rangeText})`) + ".xlsx";
   XLSX.writeFile(wb, fileName);
   return fileName;
 };

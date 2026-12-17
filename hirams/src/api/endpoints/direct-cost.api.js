@@ -7,6 +7,9 @@ export const DirectCostAPI = {
     api.get(`direct-cost?nTransactionID=${transactionId}${params}`),
   createDirectCost: (payload) => api.post("direct-cost", payload),
   updateDirectCost: (id, payload) => api.put(`direct-cost/${id}`, payload),
+  approveDirectCost: (id) => api.patch(`direct-cost/${id}/status`),
+  linkVoucher: (id, nVoucherId) =>
+    api.patch(`direct-cost/${id}/voucher`, { nVoucherID: nVoucherId }),
   deleteDirectCost: (id) => api.delete(`direct-cost/${id}`),
   getDirectCosts: (params) => {
     const query = new URLSearchParams(params).toString();

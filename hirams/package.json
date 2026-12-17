@@ -43,6 +43,7 @@
     "sweetalert2-react-content": "^5.1.0",
     "tailwindcss": "^4.1.14",
     "ua-parser-js": "^2.0.10",
+    "use-postal-ph": "^1.1.15",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

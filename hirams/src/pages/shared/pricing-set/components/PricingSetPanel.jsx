@@ -66,6 +66,7 @@ function PricingSetPanel({
   transaction,
   selectedStatusCode,
   isManagement,
+  isFinanceOfficer,
   isProcurementTL,
   transacstatus,
   forPricingKey = "",
@@ -88,6 +89,8 @@ function PricingSetPanel({
   statusChangedAlert,
   onActionsReady,
   onLoadingChange,
+  directCostModalOpen: directCostModalOpenProp,
+  setDirectCostModalOpen: setDirectCostModalOpenProp,
 }) {
   const navigate = useNavigate();
   const theme = useTheme();
@@ -121,7 +124,9 @@ function PricingSetPanel({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionModalOpen, setActionModalOpen] = useState(false);
   const [actionType, setActionType] = useState(null);
-  const [directCostModalOpen, setDirectCostModalOpen] = useState(false);
+  const [localDirectCostModalOpen, setLocalDirectCostModalOpen] = useState(false);
+  const directCostModalOpen = directCostModalOpenProp ?? localDirectCostModalOpen;
+  const setDirectCostModalOpen = setDirectCostModalOpenProp ?? setLocalDirectCostModalOpen;
   const [directCostCheckOpen, setDirectCostCheckOpen] = useState(false);
   const [pendingFinalizeAction, setPendingFinalizeAction] = useState(null);
   const [existingDirectCosts, setExistingDirectCosts] = useState([]);
@@ -353,16 +358,31 @@ function PricingSetPanel({
     [colors],
   );
 
-  const filtered = useMemo(
-    () =>
-      pricingSets
-        .filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
-        .sort((a, b) => {
-          if (a.chosen === b.chosen) return a.name.localeCompare(b.name);
-          return b.chosen - a.chosen;
-        }),
-    [pricingSets, search],
-  );
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return pricingSets
+      .filter((s) =>
+        !q
+          ? true
+          : [
+              s.name, // Pricing Set (primary)
+              s.item, // Status badge — Priced / Total Items
+              s.totalSellingPrice, // Total Selling Price (raw)
+              fmt(s.totalSellingPrice), // Total Selling Price (formatted)
+              `₱ ${fmt(s.totalSellingPrice)}`, // Total Selling Price (rendered)
+              s.diveAmount, // Dive Amount (raw)
+              fmt(s.diveAmount), // Dive Amount (formatted)
+              `₱ ${fmt(s.diveAmount)}`, // Dive Amount (rendered)
+              s.divePercentage, // Dive Amount badge
+            ]
+              .filter(Boolean)
+              .some((value) => String(value).toLowerCase().includes(q)),
+      )
+      .sort((a, b) => {
+        if (a.chosen === b.chosen) return a.name.localeCompare(b.name);
+        return b.chosen - a.chosen;
+      });
+  }, [pricingSets, search, fmt]);
 
   const handleChoose = useCallback(
     async (row, event) => {
@@ -697,22 +717,7 @@ function PricingSetPanel({
           }
         />
       )}
-      {/* Direct Cost lives here now — moved out of the transactions
-          action column for the pricing statuses. */}
-      <BaseButton
-        label="Direct Cost"
-        icon={icons.breakdown}
-        onClick={() => setDirectCostModalOpen(true)}
-        disabled={loading || setsLoading || statusChangedAlert}
-        actionColor="breakdown"
-        tooltip={
-          statusChangedAlert
-            ? statusChangedTooltip
-            : loading || setsLoading
-              ? "Loading, please wait..."
-              : ""
-        }
-      />
+
       {showVerify && (
         <BaseButton
           label="Verify"
@@ -909,6 +914,7 @@ function PricingSetPanel({
         }}
         transaction={transaction}
         isManagement={isManagement}
+        isFinanceOfficer={isFinanceOfficer}
         isPricingSetting={isPricingSetting}
       />
       <AlertStructure

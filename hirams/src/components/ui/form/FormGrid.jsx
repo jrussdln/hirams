@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
+import usePostalSuggestions from "../../../hooks/usePostalSuggestions.js";
 import {
   Grid,
   TextField,
@@ -127,6 +128,133 @@ function CopyChip({ sn }) {
         <CheckCircleOutlined sx={{ fontSize: "0.6rem" }} />
       ) : (
         <ContentCopyOutlined sx={{ fontSize: "0.6rem" }} />
+      )}
+    </Box>
+  );
+}
+
+// ── Address Field (Philippine location suggestions) ────────────────────
+// A plain TextField with a suggestion list underneath: as the user types
+// (or as soon as the field is focused) matching cities / municipalities
+// from the use-postal-ph dataset appear below the field; clicking one
+// fills the field with the complete address: whatever street / village /
+// barangay the user already typed (labelled "Brgy. ") + city/municipality +
+// province (ZIP), offered twice — first with ", Philippines", then without
+// (e.g. "…, Brgy. San Vicente North, Calapan City, Oriental Mindoro (5200),
+// Philippines" / "…, Brgy. San Vicente North, Calapan City, Oriental
+// Mindoro (5200)").
+// Defined at module scope so it keeps a stable identity across renders —
+// otherwise the input would remount (and lose focus/caret) on each keystroke.
+function AddressField({
+  field,
+  index,
+  clr,
+  value: valueProp = "",
+  error,
+  handleChange,
+  inputRefs,
+  firstInputRef,
+}) {
+  const value = valueProp;
+  const suggestions = usePostalSuggestions(value);
+  const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  const showList = open && !dismissed && suggestions.length > 0;
+
+  const applySuggestion = (place) => {
+    handleChange({
+      target: {
+        name: field.name,
+        value:
+          place.completeAddress ||
+          `${place.municipality}, ${place.location}${place.post_code ? ` (${place.post_code})` : ""}, Philippines`,
+      },
+    });
+    setDismissed(true);
+    setOpen(false);
+    inputRefs.current[index]?.focus?.();
+  };
+
+  return (
+    <Box sx={{ position: "relative" }}>
+      <TextField
+        label={field.label}
+        name={field.name}
+        placeholder={field.placeholder}
+        fullWidth
+        size="small"
+        multiline={field.multiline || undefined}
+        minRows={field.multiline ? field.minRows || 2 : undefined}
+        value={value}
+        error={!!error}
+        helperText={error || ""}
+        disabled={field.disabled}
+        autoComplete="off"
+        inputRef={(el) => {
+          inputRefs.current[index] = el;
+          if (firstInputRef && !firstInputRef.current) firstInputRef.current = el;
+        }}
+        onChange={(e) => {
+          handleChange({ target: { name: field.name, value: e.target.value } });
+          setDismissed(false);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          setOpen(true);
+          setDismissed(false);
+        }}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.stopPropagation();
+        }}
+        inputProps={{
+          autoComplete: "off",
+          ...(field.maxLength ? { maxLength: field.maxLength } : {}),
+        }}
+        sx={field.sx}
+      />
+      {showList && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            right: 0,
+            mt: 0.5,
+            zIndex: 1300,
+            maxHeight: 220,
+            overflowY: "auto",
+            bgcolor: "background.paper",
+            border: `1px solid ${clr.slateBorder}`,
+            borderRadius: "8px",
+            boxShadow: "0 8px 24px rgba(0,0,0,0.12)",
+          }}
+        >
+          {suggestions.slice(0, 12).map((place) => (
+            <Box
+              key={`${place.municipality}-${place.location}-${place.completeAddress}`}
+              onMouseDown={(e) => {
+                // Fire on mousedown so the click lands before the field
+                // blurs (onBlur would otherwise hide the list first).
+                e.preventDefault();
+                applySuggestion(place);
+              }}
+              sx={{
+                px: 1.25,
+                py: 0.75,
+                cursor: "pointer",
+                fontSize: "0.75rem",
+                color: clr.textPrimary,
+                lineHeight: 1.4,
+                "&:hover": { backgroundColor: clr.slateMutedBg },
+              }}
+            >
+              {place.completeAddress ||
+                `${place.municipality}, ${place.location}${place.post_code ? ` (${place.post_code})` : ""}, Philippines`}
+            </Box>
+          ))}
+        </Box>
       )}
     </Box>
   );
@@ -1045,6 +1173,30 @@ export default function FormGrid({
         // Serial Number fieldset
         if (field.type === "serialNumber")
           return renderSerialNumber(field, index);
+
+        // Address field with Philippine location suggestions. Covers both
+        // the explicit type="address" and multiline address fields
+        // (plainMultiline + a name or label mentioning "address").
+        const isAddressField =
+          field.type === "address" ||
+          (field.plainMultiline &&
+            (/address/i.test(field.name ?? "") || /address/i.test(field.label ?? "")));
+        if (isAddressField) {
+          return (
+            <Grid item xs={12} sm={field.xs || 12} key={field.name}>
+              <AddressField
+                field={field}
+                index={index}
+                clr={clr}
+                value={formData[field.name] || ""}
+                error={errors[field.name]}
+                handleChange={handleChange}
+                inputRefs={inputRefs}
+                firstInputRef={firstInputRef}
+              />
+            </Grid>
+          );
+        }
 
         // Multiline / Textarea
         if (field.multiline) {

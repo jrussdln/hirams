@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Button, Tooltip, Box } from "@mui/material";
+import { Badge, Button, Tooltip, Box } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../utils/style/getThemeColors";
 
@@ -103,6 +103,9 @@ const BaseButton = ({
   // Native <button> type — pass "submit" when the button lives inside a form
   // (the auth pages submit that way) and "button" to keep it inert.
   type,
+  // Small count bubble at the top-right — used by the Direct Cost actions to
+  // show how many cost lines are still pending approval.
+  badgeCount = 0,
   sx = {},
 }) => {
   // ✅ Standard wiring — PROMPT 1 pattern
@@ -175,6 +178,30 @@ const BaseButton = ({
     </Button>
   );
 
+  const wrappedButtonContent = badgeCount > 0 ? (
+    <Badge
+      badgeContent={badgeCount}
+      color="error"
+      sx={{
+        "& .MuiBadge-badge": {
+          backgroundColor: "#d32f2f",
+          color: "#fff",
+          fontSize: "0.45rem",
+          fontWeight: 700,
+          height: 14,
+          minWidth: 14,
+          padding: "0 2px",
+          right: -5,
+          top: -5,
+        },
+      }}
+    >
+      {buttonContent}
+    </Badge>
+  ) : (
+    buttonContent
+  );
+
   // ── Type 2: Icon + Label ──────────────────────────────────────
   // Desktop (sm+): label visible → no tooltip
   // Mobile  (xs):  label hidden  → show tooltip
@@ -193,7 +220,7 @@ const BaseButton = ({
                 lineHeight: 0,
               }}
             >
-              {buttonContent}
+              {wrappedButtonContent}
             </span>
           </Tooltip>
         </Box>
@@ -211,11 +238,11 @@ const BaseButton = ({
                   lineHeight: 0,
                 }}
               >
-                {buttonContent}
+                {wrappedButtonContent}
               </span>
             </Tooltip>
           ) : (
-            buttonContent
+            wrappedButtonContent
           )}
         </Box>
       </>
@@ -236,14 +263,14 @@ const BaseButton = ({
             lineHeight: 0,
           }}
         >
-          {buttonContent}
+          {wrappedButtonContent}
         </span>
       </Tooltip>
     );
   }
 
   // ── Type 3: Label only, no tooltip prop → render as-is ───────
-  return buttonContent;
+  return wrappedButtonContent;
 };
 
 export default BaseButton;

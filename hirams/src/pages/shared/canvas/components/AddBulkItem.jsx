@@ -660,7 +660,7 @@ function AddBulkItem() {
       subtitle={`${currentStatusLabel || ""} / ${transaction?.strCode || ""} / Add Bulk Item`}
       loading={false}
       footer={
-        <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2 }}>
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 2 }}>
           <BaseButton
             label="Back"
             icon={<ArrowBack />}

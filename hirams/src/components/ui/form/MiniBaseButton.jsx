@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Box, Typography, Tooltip } from "@mui/material";
+import { Box, Typography, Tooltip, Badge } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import getThemeColors from "../../../utils/style/getThemeColors";
 
@@ -85,6 +85,7 @@ const MiniBaseButton = ({
   tooltip,
   sx = {},
   lightMode,
+  badgeCount = 0,
 
   // Raw color overrides
   color: colorProp,
@@ -168,12 +169,42 @@ const MiniBaseButton = ({
       {label}
     </Typography>
   );
+
+  const badgeEl = badgeCount > 0 ? (
+    <Box
+      sx={{
+        position: "absolute",
+        top: -5,
+        right: -5,
+        backgroundColor: "#d32f2f",
+        color: "#fff",
+        fontSize: "0.45rem",
+        fontWeight: 700,
+        height: 14,
+        minWidth: 14,
+        borderRadius: "999px",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "0 3px",
+        zIndex: 99999,
+        boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+        pointerEvents: "none",
+      }}
+    >
+      {badgeCount}
+    </Box>
+  ) : null;
+
   // ── Mobile: icon only + tooltip ───────────────────────────────────
   const mobileBtn = (
     <Box sx={{ display: { xs: "inline-flex", sm: "none" } }}>
       <Tooltip title={tooltip ?? label} placement="top">
-        <Box onClick={disabled ? undefined : onClick} sx={baseBoxSx}>
-          {iconEl}
+        <Box sx={{ position: "relative", display: "inline-flex", overflow: "visible" }}>
+          <Box onClick={disabled ? undefined : onClick} sx={baseBoxSx}>
+            {iconEl}
+          </Box>
+          {badgeEl}
         </Box>
       </Tooltip>
     </Box>
@@ -181,9 +212,12 @@ const MiniBaseButton = ({
 
   // ── Desktop: icon + label ──────────────────────────────────────────
   const desktopBtnContent = (
-    <Box onClick={disabled ? undefined : onClick} sx={baseBoxSx}>
-      {iconEl}
-      {labelEl}
+    <Box sx={{ position: "relative", display: "inline-flex", overflow: "visible" }}>
+      <Box onClick={disabled ? undefined : onClick} sx={baseBoxSx}>
+        {iconEl}
+        {labelEl}
+      </Box>
+      {badgeEl}
     </Box>
   );
 

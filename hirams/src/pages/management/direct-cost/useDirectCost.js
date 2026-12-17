@@ -70,8 +70,17 @@ export default function useDirectCost() {
   }, []);
 
   const filteredDirectCosts = directCosts.filter((cost) => {
-    const searchLower = search.toLowerCase();
-    return cost.costName?.toLowerCase().includes(searchLower);
+    const q = search.toLowerCase().trim();
+    const costCount = Number(cost.costsCount ?? 0);
+    // Mirrors the linked-transactions count rendered in the Description cell.
+    const linkText =
+      costCount > 0
+        ? `${costCount} transaction${costCount === 1 ? "" : "s"}`
+        : "";
+
+    return [cost.costName, linkText]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(q));
   });
 
   const handleAdd = useCallback(() => {

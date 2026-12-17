@@ -6,6 +6,7 @@ import {
   Collapse,
   Tooltip,
   Skeleton,
+  Checkbox,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
@@ -23,6 +24,7 @@ import {
   FolderOffOutlined,
   DragIndicator,
   AssessmentOutlined,
+  FileDownloadOutlined,
 } from "@mui/icons-material";
 import {
   DndContext,
@@ -42,6 +44,8 @@ import DeleteVerificationModal from "../../../shared/transactions/modal/DeleteVe
 
 import AlertStructure from "../../../../components/ui/structure/AlertStructure";
 import getThemeColors from "../../../../utils/style/getThemeColors";
+import { showSwal, withSpinner } from "../../../../components/ui/swal";
+import { exportAccountsReportXlsx } from "../utils/exportLedgerXlsx.js";
 
 /* ─── Theme tokens (only what this file uses) ───────────────────────── */
 const useColors = (c) => ({
@@ -95,6 +99,7 @@ const DragCtx = createContext({
   activeId: null,
   invalidIds: new Set(),
   locked: false,
+  selectionMode: false,
 });
 
 const Highlight = ({ text, query, colors }) => {
@@ -198,6 +203,10 @@ const AccountTreeNode = ({
   // Finance reads the chart — its row keeps only the read actions
   // (Ledger); Add / Edit / Delete are withheld from it.
   showRowActions = true,
+  // "Generate Report" mode — the drag handle is swapped for a checkbox.
+  selectionMode = false,
+  selectedIds,
+  onToggleSelect,
 }) => {
   const hasChildren = node.children.length > 0;
   const isExpanded = hasChildren && (forceOpen || expandedIds.has(node.id));
@@ -211,12 +220,16 @@ const AccountTreeNode = ({
   const isRoot = depth === 0;
   // ── Drag & drop ──
   const { activeId, invalidIds, locked, lockedByRole } = useContext(DragCtx);
-  const canDrag = !locked; // any account type can be dragged (only blocked while searching)
-  const dragHint = locked
-    ? lockedByRole
-      ? "You don't have permission to move accounts"
-      : "Clear the search to move accounts"
-    : "Drag onto another account to link it";
+  // Both report selection and search/role locks suspend dragging — a
+  // checkbox takes the handle's place while picking accounts for a report.
+  const canDrag = !locked && !selectionMode;
+  const dragHint = selectionMode
+    ? "Tick to include this account in the report"
+    : locked
+      ? lockedByRole
+        ? "You don't have permission to move accounts"
+        : "Clear the search to move accounts"
+      : "Drag onto another account to link it";
   const isDragActive = activeId != null;
   const isInvalidTarget = isDragActive && invalidIds.has(node.id);
 
@@ -316,46 +329,68 @@ const AccountTreeNode = ({
           },
         }}
       >
-        <Tooltip
-          title={dragHint}
-          arrow
-          placement="top-start"
-          disableInteractive
-        >
-          <span style={{ display: "flex", flexShrink: 0 }}>
-            <Box
-              ref={canDrag ? setActivatorNodeRef : undefined}
-              {...(canDrag ? attributes : {})}
-              {...(canDrag ? listeners : {})}
-              tabIndex={-1}
-              aria-label={dragHint}
-              aria-disabled={!canDrag}
+        {selectionMode ? (
+          <Tooltip title="Include in report" arrow placement="top-start">
+            <Checkbox
+              checked={!!selectedIds?.has(node.id)}
+              onChange={() => onToggleSelect?.(node.id)}
               onClick={(e) => e.stopPropagation()}
+              size="small"
+              aria-label={`Include ${node.accountName} in report`}
               sx={{
+                p: 0,
                 width: 18,
                 height: 26,
                 ml: -0.5,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: "4px",
+                flexShrink: 0,
                 color: colors.gray.muted,
-                opacity: canDrag ? 1 : 0.3,
-                cursor: canDrag
-                  ? isDragging
-                    ? "grabbing"
-                    : "grab"
-                  : "not-allowed",
-                touchAction: "none",
-                "&:hover": canDrag
-                  ? { background: colors.slate.hover, color: colors.gray.pri }
-                  : undefined,
+                "&.Mui-checked": { color: colors.blue.text },
+                "& .MuiSvgIcon-root": { fontSize: "1.05rem" },
               }}
-            >
-              <DragIndicator sx={{ fontSize: "1rem" }} />
-            </Box>
-          </span>
-        </Tooltip>
+            />
+          </Tooltip>
+        ) : (
+          <Tooltip
+            title={dragHint}
+            arrow
+            placement="top-start"
+            disableInteractive
+          >
+            <span style={{ display: "flex", flexShrink: 0 }}>
+              <Box
+                ref={canDrag ? setActivatorNodeRef : undefined}
+                {...(canDrag ? attributes : {})}
+                {...(canDrag ? listeners : {})}
+                tabIndex={-1}
+                aria-label={dragHint}
+                aria-disabled={!canDrag}
+                onClick={(e) => e.stopPropagation()}
+                sx={{
+                  width: 18,
+                  height: 26,
+                  ml: -0.5,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: "4px",
+                  color: colors.gray.muted,
+                  opacity: canDrag ? 1 : 0.3,
+                  cursor: canDrag
+                    ? isDragging
+                      ? "grabbing"
+                      : "grab"
+                    : "not-allowed",
+                  touchAction: "none",
+                  "&:hover": canDrag
+                    ? { background: colors.slate.hover, color: colors.gray.pri }
+                    : undefined,
+                }}
+              >
+                <DragIndicator sx={{ fontSize: "1rem" }} />
+              </Box>
+            </span>
+          </Tooltip>
+        )}
 
         <Box
           sx={{
@@ -554,6 +589,9 @@ const AccountTreeNode = ({
               fundIds={fundIds}
               balanceById={balanceById}
               showRowActions={showRowActions}
+              selectionMode={selectionMode}
+              selectedIds={selectedIds}
+              onToggleSelect={onToggleSelect}
             />
           ))}
         </Box>
@@ -754,6 +792,86 @@ export default function JournalAccountPanel({
   const [activeId, setActiveId] = useState(null);
   const [pendingMove, setPendingMove] = useState(null); // { dragged, target }
   const treeIndex = useMemo(() => indexTree(accountTree), [accountTree]);
+
+  // ── Generate Report ──
+  // Entering this mode swaps every row's drag handle for a checkbox. The
+  // checked accounts are bundled into one ledger-style workbook (one sheet
+  // each) when "Generate" is pressed — all dates, all companies, exactly
+  // like the ledger's Export but for a whole selection at once.
+  const [reportSelectionMode, setReportSelectionMode] = useState(false);
+  const [selectedAccountIds, setSelectedAccountIds] = useState(() => new Set());
+
+  const allAccountsFlat = useMemo(
+    () => Object.values(treeIndex).map((entry) => entry.node),
+    [treeIndex],
+  );
+  const selectedAccounts = useMemo(
+    () => allAccountsFlat.filter((a) => selectedAccountIds.has(a.id)),
+    [allAccountsFlat, selectedAccountIds],
+  );
+
+  const toggleAccountSelection = (id) => {
+    // Checking a parent takes its whole subtree down to the last child;
+    // unchecking it drops that same subtree. Linked children are folded into
+    // their parent's sheet anyway, so the selection always matches the report.
+    const entry = treeIndex[id];
+    const subtreeIds = [
+      id,
+      ...(entry ? collectDescendantIds(entry.node) : []),
+    ];
+    setSelectedAccountIds((prev) => {
+      const next = new Set(prev);
+      const checking = !next.has(id);
+      subtreeIds.forEach((childId) =>
+        checking ? next.add(childId) : next.delete(childId),
+      );
+      return next;
+    });
+  };
+
+  // The "select all" box beside the summary count ("6 groups, 133 accounts
+  // total") flips the whole chart at once — indeterminate when only some
+  // accounts are ticked.
+  const allSelected =
+    allAccountsFlat.length > 0 &&
+    selectedAccounts.length === allAccountsFlat.length;
+  const someSelected = selectedAccounts.length > 0 && !allSelected;
+  const toggleSelectAll = () => {
+    setSelectedAccountIds(
+      allSelected ? new Set() : new Set(allAccountsFlat.map((a) => a.id)),
+    );
+  };
+
+  const enterReportSelection = () => {
+    setSelectedAccountIds(new Set());
+    setReportSelectionMode(true);
+  };
+
+  const cancelReportSelection = () => {
+    setSelectedAccountIds(new Set());
+    setReportSelectionMode(false);
+  };
+
+  const generateReport = async () => {
+    if (selectedAccounts.length === 0) return;
+    try {
+      await withSpinner("Report", async () =>
+        exportAccountsReportXlsx({
+          accounts: selectedAccounts,
+          allAccounts: allAccountsFlat,
+          jevEntries,
+          jevActiveKey,
+        }),
+      );
+      await showSwal("SUCCESS", {}, { entity: "Report", action: "export" });
+      cancelReportSelection();
+    } catch (err) {
+      console.error("Report generation failed:", err);
+      await showSwal("ERROR", {}, { entity: "Report", action: "export" });
+      // Keep the selection so the user can retry.
+    }
+  };
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
@@ -781,8 +899,9 @@ export default function JournalAccountPanel({
       locked: isSearching || !canMaintain,
       lockedByRole: !canMaintain,
       lockedBySearch: isSearching,
+      selectionMode: reportSelectionMode,
     }),
-    [activeId, invalidIds, isSearching, canMaintain],
+    [activeId, invalidIds, isSearching, canMaintain, reportSelectionMode],
   );
 
   const handleDragEnd = ({ active, over }) => {
@@ -867,20 +986,73 @@ export default function JournalAccountPanel({
                     borderBottom: `1px solid ${colors.slate.divider}`,
                   }}
                 >
-                  <Typography
-                    role="status"
-                    sx={{ fontSize: "0.65rem", color: colors.gray.sec }}
-                  >
-                    {isSearching
-                      ? `${totalAccounts} match${totalAccounts === 1 ? "" : "es"} for “${search.trim()}”`
-                      : `${accountTree.length} group${accountTree.length === 1 ? "" : "s"}, ${totalAccounts} account${totalAccounts === 1 ? "" : "s"} total`}
-                  </Typography>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                    {reportSelectionMode && (
+                      <Tooltip
+                        title={allSelected ? "Clear selection" : "Select all accounts"}
+                        arrow
+                      >
+                        <Checkbox
+                          checked={allSelected}
+                          indeterminate={someSelected}
+                          onChange={toggleSelectAll}
+                          size="small"
+                          aria-label="Select all accounts"
+                          sx={{
+                            p: 0,
+                            color: colors.gray.muted,
+                            "&.Mui-checked, &.MuiCheckbox-indeterminate": {
+                              color: colors.blue.text,
+                            },
+                            "& .MuiSvgIcon-root": { fontSize: "1.1rem" },
+                          }}
+                        />
+                      </Tooltip>
+                    )}
+                    <Typography
+                      role="status"
+                      sx={{ fontSize: "0.65rem", color: colors.gray.sec }}
+                    >
+                      {isSearching
+                        ? `${totalAccounts} match${totalAccounts === 1 ? "" : "es"} for “${search.trim()}”`
+                        : `${accountTree.length} group${accountTree.length === 1 ? "" : "s"}, ${totalAccounts} account${totalAccounts === 1 ? "" : "s"} total`}
+                    </Typography>
+                  </Box>
 
-                  {showExpandControl && (
+                  {/* Tree controls — Generate Report sits immediately to
+                      the LEFT of Expand all. One click turns the drag
+                      handles into checkboxes and the label into Generate;
+                      the second click exports the checked accounts. */}
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                    {reportSelectionMode && (
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={cancelReportSelection}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          px: 1,
+                          py: 0.3,
+                          borderRadius: "6px",
+                          border: `1px solid ${colors.slate.border}`,
+                          background: "transparent",
+                          color: colors.gray.sec,
+                          fontSize: "0.62rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          "&:hover": { background: colors.slate.hover },
+                        }}
+                      >
+                        Cancel
+                      </Box>
+                    )}
+
                     <Box
                       component="button"
                       type="button"
-                      onClick={anyExpanded ? collapseAll : expandAll}
+                      disabled={reportSelectionMode && selectedAccounts.length === 0}
+                      onClick={reportSelectionMode ? generateReport : enterReportSelection}
                       sx={{
                         display: "flex",
                         alignItems: "center",
@@ -888,23 +1060,58 @@ export default function JournalAccountPanel({
                         px: 1,
                         py: 0.3,
                         borderRadius: "6px",
-                        border: `1px solid ${colors.slate.border}`,
-                        background: "transparent",
-                        color: colors.gray.sec,
+                        border: `1px solid ${colors.blue.border}`,
+                        background: reportSelectionMode
+                          ? colors.blue.bg
+                          : "transparent",
+                        color: colors.blue.text,
                         fontSize: "0.62rem",
                         fontWeight: 600,
                         cursor: "pointer",
-                        "&:hover": { background: colors.slate.hover },
+                        "&:hover": { background: colors.blue.bg },
+                        "&:disabled": { opacity: 0.45, cursor: "not-allowed" },
                       }}
                     >
-                      {anyExpanded ? (
-                        <UnfoldLess sx={{ fontSize: "0.85rem" }} />
+                      {reportSelectionMode ? (
+                        <FileDownloadOutlined sx={{ fontSize: "0.85rem" }} />
                       ) : (
-                        <UnfoldMore sx={{ fontSize: "0.85rem" }} />
+                        <AssessmentOutlined sx={{ fontSize: "0.85rem" }} />
                       )}
-                      {anyExpanded ? "Collapse all" : "Expand all"}
+                      {reportSelectionMode
+                        ? `Generate${selectedAccounts.length ? ` (${selectedAccounts.length})` : ""}`
+                        : "Generate Report"}
                     </Box>
-                  )}
+
+                    {showExpandControl && (
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={anyExpanded ? collapseAll : expandAll}
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 0.4,
+                          px: 1,
+                          py: 0.3,
+                          borderRadius: "6px",
+                          border: `1px solid ${colors.slate.border}`,
+                          background: "transparent",
+                          color: colors.gray.sec,
+                          fontSize: "0.62rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          "&:hover": { background: colors.slate.hover },
+                        }}
+                      >
+                        {anyExpanded ? (
+                          <UnfoldLess sx={{ fontSize: "0.85rem" }} />
+                        ) : (
+                          <UnfoldMore sx={{ fontSize: "0.85rem" }} />
+                        )}
+                        {anyExpanded ? "Collapse" : "Expand"}
+                      </Box>
+                    )}
+                  </Box>
                 </Box>
               )}
               {/* ✅ Scrollable tree area */}
@@ -980,6 +1187,9 @@ export default function JournalAccountPanel({
                       fundIds={fundIds}
                       balanceById={balanceById}
                       showRowActions={canMaintain}
+                      selectionMode={reportSelectionMode}
+                      selectedIds={selectedAccountIds}
+                      onToggleSelect={toggleAccountSelection}
                     />
                   ))
                 )}

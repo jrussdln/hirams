@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import TransactionAPI from "../../../api/endpoints/transaction.api.js";
+import DirectCostAPI from "../../../api/endpoints/direct-cost.api.js";
 import { subscribeDynamicChannel } from "../../../realtime/dynamicChannel.js";
 
 export default function usePricingSet() {
@@ -39,8 +40,34 @@ export default function usePricingSet() {
   const [statusChangedAlert, setStatusChangedAlert] = useState(false);
   const [countdown, setCountdown] = useState(null);
   const [footerActions, setFooterActions] = useState(null);
+  const [directCostModalOpen, setDirectCostModalOpen] = useState(false);
+  const [directCostCount, setDirectCostCount] = useState(0);
   const countdownRef = useRef(null);
   const localActionRef = useRef(false);
+
+  useEffect(() => {
+    if (!transaction?.nTransactionId || directCostModalOpen) return;
+    let active = true;
+
+    (async () => {
+      try {
+        const costsRes = await DirectCostAPI.getDirectCosts({
+          nTransactionID: transaction.nTransactionId,
+          withEWT: 1,
+        });
+        if (!active) return;
+        const costs = costsRes.directCosts || costsRes.data || costsRes || [];
+        const pendingCount = costs.filter(c => String(c.cStatus || "").trim() === "P").length;
+        setDirectCostCount(pendingCount);
+      } catch (err) {
+        console.error("Failed to fetch direct costs count:", err);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [transaction?.nTransactionId, directCostModalOpen]);
 
   const statusCode = String(
     selectedStatusCode ??
@@ -206,6 +233,9 @@ export default function usePricingSet() {
     clientNickName,
     priceSettingKey,
     priceFinalizeVerificationKey,
+    directCostModalOpen,
+    setDirectCostModalOpen,
+    directCostCount,
     handleStatusChanged,
     beginLocalAction,
     cancelLocalAction,

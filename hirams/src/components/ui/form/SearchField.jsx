@@ -23,12 +23,7 @@ const useColors = (c) => ({
   blueBorderStrong: c.blue.borderStrong,
 });
 
-const CustomSearchField = ({
-  label = "Search",
-  value,
-  onChange,
-  placeholder,
-}) => {
+const CustomSearchField = ({ value, onChange, placeholder }) => {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const base = useMemo(() => getThemeColors(isDark), [isDark]);
@@ -36,7 +31,7 @@ const CustomSearchField = ({
 
   return (
     <TextField
-      label={label}
+      label="Search"
       placeholder={placeholder}
       variant="outlined"
       size="small"

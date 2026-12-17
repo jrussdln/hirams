@@ -19,7 +19,13 @@ const useColors = (c) => ({
   border: c.slate.border,
   textPrimary: c.gray.textPrimary,
   textSecondary: c.gray.textSecondary,
+  textOnFill: c.gray.textOnFill,
   blueTextDark: c.blue.textStrong,
+  blueText: c.blue.text,
+  blueBg: c.blue.bg,
+  greenText: c.green.text,
+  greenTextOnFill: c.green.textOnFill,
+  shine: c.slate.shine,
 
   // ✅ 100% SOLID — NO opacity in ANY mode! The palette now exposes
   // alpha-free variants for exactly this, so nothing is hand-rolled here.
@@ -49,6 +55,11 @@ function ModalContainer({
   contentPadding = { xs: 1, sm: 2 },
   extraActions = null,
   contentOnly = false,
+  // SUBHEADER — optional, now controlled by the parent modal.
+  subHeader = "",
+  showSubHeader = false,
+  onCloseSubHeader = null,
+  subHeaderIcon = null,
 }) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
@@ -317,6 +328,104 @@ function ModalContainer({
               >
                 <CloseIcon fontSize="small" />
               </IconButton>
+            </Box>
+          )}
+
+          {/* SUBHEADER — styled exactly like the page layout's subFooter:
+              a thin blue bar with a shine sweep and slide-in entrance.
+              Hardcoded content, always visible by default for now. */}
+          {showHeader && showSubHeader && (
+            <Box
+              sx={{
+                position: "relative",
+                zIndex: 20,
+                px: 1.5,
+                height: 28,
+                flexShrink: 0,
+                display: "flex",
+                alignItems: "center",
+                overflow: "hidden",
+                bgcolor: colors.greenText,
+                borderTop: `1px solid ${colors.greenText}`,
+                animation: "modal-subheader-in 0.8s cubic-bezier(0.22, 1, 0.36, 1)",
+                "@keyframes modal-subheader-in": {
+                  from: { transform: "translateX(-100%)", opacity: 0 },
+                  to: { transform: "translateX(0)", opacity: 1 },
+                },
+              }}
+            >
+              {/* shine sweep */}
+              <Box
+                sx={{
+                  position: "absolute",
+                  top: 0,
+                  left: "-150%",
+                  width: "60%",
+                  height: "100%",
+                  background: `linear-gradient(120deg, transparent, ${colors.shine}, transparent)`,
+                  animation: "modal-subheader-shine 2.8s ease-in-out infinite",
+                  pointerEvents: "none",
+                  "@keyframes modal-subheader-shine": {
+                    "0%": { left: "-150%" },
+                    "50%": { left: "150%" },
+                    "100%": { left: "150%" },
+                  },
+                }}
+              />
+              <Box
+                sx={{
+                  position: "relative",
+                  zIndex: 1,
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  px: 1.5,
+                }}
+              >
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 0.8,
+                    overflow: "hidden",
+                  }}
+                >
+                  {subHeaderIcon && (
+                    <Box sx={{ display: "flex", flexShrink: 0, color: colors.greenTextOnFill }}>
+                      {subHeaderIcon}
+                    </Box>
+                  )}
+                  <Typography
+                    component="div"
+                    sx={{
+                      color: colors.greenTextOnFill,
+                      fontSize: "0.65rem",
+                      fontWeight: 500,
+                      lineHeight: 1,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      mt: "1px",
+                    }}
+                  >
+                    {subHeader}
+                  </Typography>
+                </Box>
+                {onCloseSubHeader && (
+                  <IconButton
+                    size="small"
+                    onClick={onCloseSubHeader}
+                    sx={{
+                      color: colors.greenTextOnFill,
+                      "&:hover": { color: colors.greenTextOnFill, opacity: 0.8 },
+                      padding: 0.5,
+                    }}
+                  >
+                    <CloseIcon sx={{ fontSize: "0.8rem" }} />
+                  </IconButton>
+                )}
+              </Box>
             </Box>
           )}
 

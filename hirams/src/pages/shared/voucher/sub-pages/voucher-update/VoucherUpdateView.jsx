@@ -7,6 +7,9 @@ import {
   WarningAmberOutlined,
   CloseOutlined,
   LocalShippingOutlined,
+  DescriptionOutlined,
+  PrintOutlined,
+  ArticleOutlined,
 } from "@mui/icons-material";
 import { useMemo, useState } from "react";
 import PageLayout from "../../../../../components/layouts/page/content-page/index.jsx";
@@ -146,7 +149,14 @@ export default function VoucherUpdateView() {
   // create modal opens in edit mode over company / assignee / payment terms.
   const [showEditInfo, setShowEditInfo] = useState(false);
 
-  const { voucher, loading, handleBack, confirmLoading, saving } = vu;
+  const {
+    voucher,
+    loading,
+    handleBack,
+    confirmLoading,
+    saving,
+    ewtAmount,
+  } = vu;
   const goBack = handleBack;
 
   // ⬅ Back button doesn't depend on voucher data — build it before the guard
@@ -222,6 +232,7 @@ export default function VoucherUpdateView() {
     handleConfirmAction,
     runAction,
     handlePreviewVoucher, // ✅ add this
+    handlePreview2307,
     handlePreviewCheque,
     fetchVoucher,
     particularsGrandTotal,
@@ -232,6 +243,8 @@ export default function VoucherUpdateView() {
     canShowPrintButtons,
     payeeName,
     company,
+    isDirectCostVoucher,
+    directCostTransactionCode,
   } = vu;
   const showFooterPrint =
     canShowPrintButtons &&
@@ -478,31 +491,7 @@ export default function VoucherUpdateView() {
             )}
         </>
       )}
-      {/* FREIGHT / EWT — the footer's editor for the voucher's PO, right
-          before Preview Voucher. Active and Closed vouchers alike: the
-          totals on the voucher read the same values, so the refetch keeps
-          them in step. A voucher linked to SEVERAL POs disables it — the
-          row trucks on the PO list pick the PO there. */}
-      {!isAssigneeType && supplierLinks.length > 0 && !isCancelled && (
-        <Tooltip
-          title={
-            supplierLinks.length > 1
-              ? "This voucher holds several POs — use the truck button on each PO row"
-              : "Freight / EWT"
-          }
-          arrow
-        >
-          <span>
-            <BaseButton
-              label="Freight/EWT"
-              icon={<LocalShippingOutlined sx={{ fontSize: "1rem" }} />}
-              onClick={() => setFreightEwtLink(supplierLinks[0])}
-              actionColor="default"
-              disabled={supplierLinks.length > 1 || confirmLoading || saving}
-            />
-          </span>
-        </Tooltip>
-      )}
+      {/* FREIGHT / EWT removed from page footer, moved to subfooter */}
       {showFooterPrint && (
         <>
           {!isClosedOrPaid && (
@@ -518,14 +507,25 @@ export default function VoucherUpdateView() {
               account line inside the JEV panel (see JevViewPanel). */}
           {/* Marking a voucher unpaid pulls the stock back out, so it is not
               offered once the items have arrived. */}
-          {showMarkUnpaid && !hasArrivedItems && (
-            <BaseButton
-              label="Mark as Unpaid"
-              icon={<RemoveCircleOutline sx={{ fontSize: "1rem" }} />}
-              onClick={() => runAction("unpaid")}
-              actionColor="cancel"
-              disabled={confirmLoading || saving}
-            />
+          {showMarkUnpaid && (
+            <Tooltip
+              title={
+                hasArrivedItems
+                  ? "This voucher cannot be cancelled or marked as unpaid. Some of the items on its Purchase Order already arrived and received, so the receipts and the journal behind them are already posted."
+                  : ""
+              }
+              arrow
+            >
+              <span>
+                <BaseButton
+                  label="Mark as Unpaid"
+                  icon={<RemoveCircleOutline sx={{ fontSize: "1rem" }} />}
+                  onClick={() => runAction("unpaid")}
+                  actionColor="cancel"
+                  disabled={hasArrivedItems || confirmLoading || saving}
+                />
+              </span>
+            </Tooltip>
           )}
           {showMarkPaid && (
             <BaseButton
@@ -671,7 +671,7 @@ export default function VoucherUpdateView() {
       footerLActions={footerLActions}
       footerRActions={footerRActions}
       subFooter={
-        isClosedOrPaid && voucher?.strNumber ? (
+        (canShowPrintButtons || isClosedOrPaid || isMarkedPaid || hasJev) && voucher?.strNumber ? (
           <div
             style={{
               display: "flex",
@@ -690,22 +690,54 @@ export default function VoucherUpdateView() {
                 pr: 1,
               }}
             >
-              <ReceiptLongOutlined sx={{ fontSize: "0.8rem", color: "white" }} />
+              <ArticleOutlined sx={{ fontSize: "0.8rem", color: "white", display: "flex", alignItems: "center" }} />
               <Typography
                 sx={{
                   fontSize: "0.65rem",
                   fontWeight: 700,
                   color: "white",
                   letterSpacing: "0.025em",
+                  textTransform: "uppercase",
                 }}
               >
-                DISBURSEMENT VOUCHER <Box component="span" sx={{ fontStyle: "italic" }}>{`(${voucher.strNumber})`}</Box> IS NOW AVAILABLE!
+                RELATED PAGES
               </Typography>
             </Box>
             <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              {!isAssigneeType && supplierLinks.length > 0 && !isCancelled && (
+                <MiniBaseButton
+                  label="Freight/EWT"
+                  icon={<LocalShippingOutlined sx={{ fontSize: "1rem" }} />}
+                  color="white"
+                  bg="rgba(255, 255, 255, 0.15)"
+                  border="rgba(255, 255, 255, 0.3)"
+                  hoverBg="rgba(255, 255, 255, 0.25)"
+                  onClick={() => setFreightEwtLink(supplierLinks[0])}
+                  disabled={supplierLinks.length > 1}
+                  tooltip={
+                    supplierLinks.length > 1
+                      ? "This voucher holds several POs — use the truck button on each PO row"
+                      : "Freight / EWT"
+                  }
+                />
+              )}
+              {/* 2307 — BIR Form 2307 preview for the voucher's supplier.
+                  Only supplier-type vouchers have a withholding certificate to print. */}
+              {Number(ewtAmount || 0) > 0 && (
+                <MiniBaseButton
+                  label="PREVIEW 2307"
+                  icon={<DescriptionOutlined />}
+                  color="white"
+                  bg="rgba(255, 255, 255, 0.15)"
+                  border="rgba(255, 255, 255, 0.3)"
+                  hoverBg="rgba(255, 255, 255, 0.25)"
+                  onClick={handlePreview2307}
+                  tooltip="Preview BIR Form 2307"
+                />
+              )}
               <MiniBaseButton
-                label="VIEW"
-                icon={icons.view}
+                label="PREVIEW VOUCHER"
+                icon={<DescriptionOutlined />}
                 color="white"
                 bg="rgba(255, 255, 255, 0.15)"
                 border="rgba(255, 255, 255, 0.3)"
@@ -732,6 +764,11 @@ export default function VoucherUpdateView() {
             }
             voucherActiveKey={voucherActiveKey}
             voucher={voucher}
+            companyName={
+              isDirectCostVoucher
+                ? directCostTransactionCode
+                : company?.strCompanyNickName ?? null
+            }
             onAddItem={canAddItem ? () => setShowAddItem(true) : undefined}
             onEditInfo={canAddItem ? () => setShowEditInfo(true) : undefined}
           />
@@ -818,7 +855,11 @@ export default function VoucherUpdateView() {
               strTIN: supplierTIN,
             }}
             supplierLabel={isAssigneeType ? "Assignee" : "Supplier"}
-            companyName={company?.strCompanyNickName ?? null}
+            companyName={
+              isDirectCostVoucher && directCostTransactionCode
+                ? directCostTransactionCode
+                : company?.strCompanyNickName ?? null
+            }
             flowType="voucher"
             // Print Cheque lives on the Fund account line now — same gates as
             // before (role + cheque payment terms + finalized JEV), but the
@@ -876,7 +917,7 @@ export default function VoucherUpdateView() {
           open={!!freightEwtLink}
           onClose={() => setFreightEwtLink(null)}
           po={freightEwtLink.purchase_order ?? null}
-          options={freightEwtLink.purchase_order?.purchase_order_options ?? []}
+          options={freightEwtLink.purchase_order?.purchase_order_options ?? freightEwtLink.purchase_order?.purchaseOrderOptions ?? []}
           onSuccess={async () => {
             await fetchVoucher();
             window.dispatchEvent(

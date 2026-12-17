@@ -29,6 +29,15 @@ export const DEFAULT_PRINT_LAYOUT = {
     margin: "Custom",
   },
 
+  // BIR Form 2307 — Certificate of Creditable Tax Withheld at Source.
+  // Folio (8.5×13), portrait, narrow margins. No preview ruler guides.
+  // NOTE: PAPER_SIZES keys are exact — "8.5x13" (no spaces), not "8.5 x 13".
+  "2307": {
+    paperSize: "8.5x13",
+    orientation: "portrait",
+    margin: "Narrow",
+  },
+
   // Delivery Receipt — standard sheet, portrait.
   DR: {
     paperSize: "Letter",

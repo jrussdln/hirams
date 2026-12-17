@@ -14,6 +14,8 @@ import {
   removeItem,
   hasItem,
 } from "../../../utils/storage/localStorage";
+import { fmtQty, fmtPHP } from "../../../utils/formatters/formatter.js";
+import { fmtDateTime } from "../../../utils/helpers/timeZone.js";
 import useKeysLabels from "../../../hooks/useKeysLabels.js";
 
 const INVENTORY_CACHE_KEY = "inventory_items_cache";
@@ -176,19 +178,48 @@ export default function useInventory() {
     if (companyFilter !== "all" && !isPendingStatus)
       result = result.filter((i) => i.strCompanyNickName === companyFilter);
 
+    // Pending is grouped into supplier / client GROUPS by PendingInventory,
+    // so its search runs there — on the group rows, where JEV titles and the
+    // group total exist. Filtering the raw items here would drop a group
+    // before those values could ever be matched.
     const q = search.trim().toLowerCase();
-    if (q)
-      result = result.filter((i) =>
-        // Pending is grouped by supplier / client, so search those only
-        isPendingStatus
-          ? i.strSupplierNickName?.toLowerCase().includes(q) ||
-            i.strClientNickName?.toLowerCase().includes(q)
-          : i.purchaseOption?.strBrand?.toLowerCase().includes(q) ||
-            i.purchaseOption?.strModel?.toLowerCase().includes(q) ||
-            i.strSupplierNickName?.toLowerCase().includes(q) ||
-            i.strClientNickName?.toLowerCase().includes(q) ||
-            i.strCompanyNickName?.toLowerCase().includes(q),
-      );
+    if (q && !isPendingStatus)
+      result = result.filter((i) => {
+        const opt = i.purchaseOption ?? i.purchase_option ?? {};
+        const ti = opt.transactionItem ?? opt.transaction_item ?? {};
+        const price = Number(opt.dUnitPrice ?? 0);
+        const priceText = price.toLocaleString("en-PH", {
+          minimumFractionDigits: 2,
+        });
+        const qty = Math.abs(Number(i.nQuantity ?? 0));
+        const brandModel = [opt.strBrand, opt.strModel]
+          .map((v) => v?.trim())
+          .filter(Boolean)
+          .join(" · ");
+
+        // Item · Quantity · Unit Price · Occurred — every rendered cell value
+        return [
+          brandModel, // Item (primary)
+          opt.strBrand,
+          opt.strModel,
+          ti.strName, // Item name under brand · model
+          i.strSupplierNickName ?? opt.supplier?.strSupplierNickName, // Item (secondary)
+          i.strClientNickName ?? ti.transaction?.client?.strClientNickName,
+          i.strCompanyNickName ?? ti.transaction?.company?.strCompanyNickName, // company badge
+          Number(opt.bAddOn) === 1 || opt.bAddOn === true ? "ADD-ONS" : null,
+          qty, // Quantity
+          fmtQty(qty), // Quantity (formatted)
+          `${fmtQty(qty)} ${opt.strUOM}`, // Quantity (rendered with unit)
+          opt.strUOM, // Quantity (unit)
+          price, // Unit Price
+          priceText,
+          fmtPHP(price), // Unit Price (rendered)
+          i.dtLog, // Occurred (raw)
+          fmtDateTime(i.dtLog), // Occurred (formatted)
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(q));
+      });
 
     if (isPendingStatus && directionFilter !== "all") {
       const wantReceived = directionFilter === "received";

@@ -3,9 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useTheme } from "@mui/material/styles";
 import { Box, Typography } from "@mui/material";
 import {
-  ReceiptLongOutlined,
   AccountCircleOutlined,
   LocalShippingOutlined,
+  PrintOutlined,
+  DescriptionOutlined,
+  ArticleOutlined,
 } from "@mui/icons-material";
 
 import PageLayout from "../../../../../components/layouts/page/content-page/index.jsx";
@@ -631,18 +633,7 @@ export default function ItemPurchasingUpdateView({
         />
       )}
 
-      {/* FREIGHT / EWT — the same editor, for the For Payment stage (the
-          voucher's totals read these values, so a change keeps them in
-          step after they refetch). */}
-      {selectedStatusCode === forPaymentKey && (
-        <BaseButton
-          label="Freight/EWT"
-          icon={<LocalShippingOutlined sx={{ fontSize: "1rem" }} />}
-          onClick={() => setShowFreightEwtModal(true)}
-          actionColor="default"
-          disabled={isLoadingPage || actionLoading}
-        />
-      )}
+      {/* FREIGHT / EWT removed from page footer, moved to subfooter */}
 
       {po?.strShippingDetails || po?.cPaymentTerms ? (
         <>
@@ -665,16 +656,6 @@ export default function ItemPurchasingUpdateView({
           )}
           {selectedStatusCode === cartKey && showPODetails && (
             <>
-              {/* FREIGHT / EWT — the editor for the charge on the PO and
-                  the EWT on its lines. It sits right before the Close
-                  that sends the PO for approval. */}
-              <BaseButton
-                label="Freight/EWT"
-                icon={<LocalShippingOutlined sx={{ fontSize: "1rem" }} />}
-                onClick={() => setShowFreightEwtModal(true)}
-                actionColor="default"
-                disabled={isLoadingPage || actionLoading}
-              />
               <BaseButton
                 label="Close"
                 icon={icons.close}
@@ -697,17 +678,7 @@ export default function ItemPurchasingUpdateView({
         )
       )}
 
-      {/* FREIGHT / EWT — the same editor, for the For Approval stage (where
-          the PO has no details buttons of its own to sit between). */}
-      {selectedStatusCode === forApprovalKey && (
-        <BaseButton
-          label="Freight/EWT"
-          icon={<LocalShippingOutlined sx={{ fontSize: "1rem" }} />}
-          onClick={() => setShowFreightEwtModal(true)}
-          actionColor="default"
-          disabled={isLoadingPage || actionLoading}
-        />
-      )}
+      {/* FREIGHT / EWT removed from page footer, moved to subfooter */}
 
       {/* CLOSE — discards the receive quantities typed into the rows. The
           footer receipt pair shows only while something is actually in
@@ -1139,7 +1110,7 @@ export default function ItemPurchasingUpdateView({
       footerLActions={footerLActions}
       footerRActions={footerRActions}
       subFooter={
-        (selectedStatusCode === forApprovalKey || selectedStatusCode === forPaymentKey || allOptionsAtPO || allOptionsAtPayment) && po?.strPurchaseOrderNo ? (
+        ([cartKey, forApprovalKey, forPaymentKey].includes(String(selectedStatusCode)) || allOptionsAtPO || allOptionsAtPayment) && po?.strPurchaseOrderNo ? (
           <div
             style={{
               display: "flex",
@@ -1158,22 +1129,33 @@ export default function ItemPurchasingUpdateView({
                 pr: 1,
               }}
             >
-              <ReceiptLongOutlined sx={{ fontSize: "0.8rem", color: "white" }} />
+              <ArticleOutlined sx={{ fontSize: "0.8rem", color: "white", display: "flex", alignItems: "center" }} />
               <Typography
                 sx={{
                   fontSize: "0.65rem",
                   fontWeight: 700,
                   color: "white",
                   letterSpacing: "0.025em",
+                  textTransform: "uppercase",
                 }}
               >
-                PURCHASE ORDER <Box component="span" sx={{ fontStyle: "italic" }}>{`(${po.strPurchaseOrderNo})`}</Box> IS NOW AVAILABLE!
+                RELATED PAGES
               </Typography>
             </Box>
             <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
               <MiniBaseButton
-                label="VIEW"
-                icon={icons.view}
+                label="Freight/EWT"
+                icon={<LocalShippingOutlined sx={{ fontSize: "1rem" }} />}
+                color="white"
+                bg="rgba(255, 255, 255, 0.15)"
+                border="rgba(255, 255, 255, 0.3)"
+                hoverBg="rgba(255, 255, 255, 0.25)"
+                onClick={() => setShowFreightEwtModal(true)}
+                disabled={isLoadingPage || actionLoading}
+              />
+              <MiniBaseButton
+                label="PREVIEW PURCHASE ORDER"
+                icon={<DescriptionOutlined />}
                 color="white"
                 bg="rgba(255, 255, 255, 0.15)"
                 border="rgba(255, 255, 255, 0.3)"
@@ -1359,7 +1341,7 @@ export default function ItemPurchasingUpdateView({
         onSuccess={() => {
           // The card, the totals and the PO itself all read these values —
           // refetch so everything on screen is the saved one.
-          fetchPO();
+          fetchPO({ silent: true });
           window.dispatchEvent(new CustomEvent("purchase_order_data_updated"));
         }}
       />

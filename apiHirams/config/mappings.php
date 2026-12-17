@@ -249,6 +249,10 @@ return [
         'P' => 'Pending', //
         'C' => 'Cancelled', //1
     ],
+    'direct_cost_status' => [
+        'A' => 'Active', //0
+        'P' => 'Pending', //
+    ],
     'notif_type' => [
         'I' => 'Info', //0
         'W' => 'Warning', //
@@ -261,5 +265,11 @@ return [
         'D' => 'supplier', //
         'E' => 'cart', //2
         'F' => 'inventory', //
+    ],
+     'report_items' => [
+        'S' => 'Sales Report', //0
+    ],
+      'sales_sub_items' => [
+        'T' => 'Top Grossing', //0
     ],
 ];

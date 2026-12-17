@@ -33,6 +33,7 @@ class DirectCostService extends CrudService
     public function costsWithTotalEWT($nTransactionID, bool $withEWT): array
     {
         $costs = $this->newQuery()
+            ->with(['voucher:nVoucherId,cStatus'])
             ->where('nTransactionID', $nTransactionID)
             ->orderBy('nDirectCostID')
             ->get();

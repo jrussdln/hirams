@@ -110,7 +110,8 @@ export default function PriceChangeRequestModal({ open, onClose }) {
         map.set(key, {
           transactionCode: r.transactionCode,
           clientName: r.clientName || r.client?.strClientNickName || "",
-          companyName: r.companyName || r.company?.strCompanyName || "",
+          officeNickName: r.officeNickName || "",
+          companyName: r.companyName || r.company?.strCompanyNickName || "",
           rows: [],
         });
       }
@@ -350,8 +351,10 @@ export default function PriceChangeRequestModal({ open, onClose }) {
                           // Default open if not explicitly toggled
                           const isOpen = groupOpen[groupKey] ?? true;
                           const clientNick = group.clientName || "";
+                          const officeNick = group.officeNickName || "";
                           const companyNick = group.companyName || "";
-                          const badgeText = [clientNick, companyNick].filter(Boolean).join(" ➟ ") || "BFAR - MiMaRoPa ➟ HiRAMS";
+                          const clientPart = officeNick ? `${clientNick} (${officeNick})` : clientNick;
+                          const badgeText = [clientPart, companyNick].filter(Boolean).join(" ➟ ") || "BFAR - MiMaRoPa ➟ HiRAMS";
 
                           return (
                             <Box

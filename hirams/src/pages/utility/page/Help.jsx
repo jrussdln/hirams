@@ -26,9 +26,22 @@ const useColors = (c) => ({
   },
 });
 
-// What the search bar matches on, per item.
-const haystack = (item) =>
-  `${item.title ?? ""} ${item.text ?? ""} ${item.sees ?? ""} ${(item.keys ?? []).join(" ")}`.toLowerCase();
+// Every visible value of a result — title, body, role code/level and scope —
+// is searchable case-insensitively, using the same array + filter(Boolean) +
+// some(...) matching as the list searches.
+const matchesQuery = (values, q) =>
+  values
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(q));
+
+const itemHaystack = (item) => [
+  item.title, // card / capability / role title
+  item.text, // description / body
+  item.sees, // role scope
+  item.code, // role code badge
+  item.level, // role level tag
+  ...(item.keys ?? []), // keyword aliases
+];
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -183,9 +196,9 @@ export default function Help() {
   const sections = useMemo(() => {
     const list = SECTIONS.map((section) => {
       if (!q) return { ...section, hidden: false, hits: section.items.length };
-      const titleMatches = section.title.toLowerCase().includes(q);
+      const titleMatches = matchesQuery([section.title], q);
       const items = section.items.filter(
-        (item) => titleMatches || haystack(item).includes(q),
+        (item) => titleMatches || matchesQuery(itemHaystack(item), q),
       );
       return {
         ...section,

@@ -165,20 +165,24 @@ export default function useAssignee() {
   }, []);
 
   // The list on screen: the status tab, then the search. The search runs
-  // over the whole record — name, nickname, address and TIN — so anything
-  // printed in the table can be looked up.
+  // over every value printed in the table — name, nickname, voucher count,
+  // address and TIN — so anything visible in the table can be looked up.
   const filteredAssignees = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     return assignees.filter((a) => {
       if (selectedStatusCode && a.statusCode !== selectedStatusCode)
         return false;
       if (!q) return true;
-      return (
-        a.name?.toLowerCase().includes(q) ||
-        a.nickname?.toLowerCase().includes(q) ||
-        a.address?.toLowerCase().includes(q) ||
-        a.tin?.toLowerCase().includes(q)
-      );
+      return [
+        a.name, // Name (primary)
+        a.nickname, // Name (secondary)
+        a.vouchersCount > 0 &&
+          `${a.vouchersCount} voucher${a.vouchersCount === 1 ? "" : "s"}`, // Name (voucher count)
+        a.address, // Address/TIN (primary)
+        a.tin, // Address/TIN (secondary)
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
     });
   }, [assignees, selectedStatusCode, debouncedSearch]);
 

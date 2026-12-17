@@ -89,6 +89,7 @@ const TransactionSubItems = ({ onItemClick, selectedCode, onSelect }) => {
     location.pathname === "/transaction-pricing" ||
     location.pathname === "/transaction-for-purchase" ||
     location.pathname === "/transaction-for-collection" ||
+    location.pathname === "/add-bulk-item" ||
     // The pricing print preview is a sub-page of the canvas/pricing stages —
     // opened from Export Canvas / Cost Breakdown while a transaction status
     // (For Canvas, Price Setting, …) is active. Keeping it "on page" here

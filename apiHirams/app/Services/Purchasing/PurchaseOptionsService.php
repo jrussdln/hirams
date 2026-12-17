@@ -105,12 +105,21 @@ class PurchaseOptionsService extends CrudService
         // The canvass date (dtCanvass) is left exactly as it is — for now.
         if ($this->locksUnitPrice($purchaseOption) && array_key_exists('unitPrice', $data)) {
             $newPrice = $data['unitPrice'];
+            $currentPrice = (float) $purchaseOption->getRawOriginal('dUnitPrice');
 
-            if ($newPrice !== null && (float) $newPrice !== (float) $purchaseOption->getRawOriginal('dUnitPrice')) {
-                $purchaseOption->update([
-                    'dPurchaseUnitPrice'       => $newPrice,
-                    'cPurchaseUnitPriceStatus' => PurchaseOptions::purchasePriceStatus()['pending'],
-                ]);
+            if ($newPrice !== null && (float) $newPrice !== $currentPrice) {
+                if ((float) $newPrice <= $currentPrice) {
+                    $purchaseOption->update([
+                        'dPurchaseUnitPrice'       => $newPrice,
+                        'cPurchaseUnitPriceStatus' => PurchaseOptions::purchasePriceStatus()['active'],
+                        'dtCanvass'                => now(),
+                    ]);
+                } else {
+                    $purchaseOption->update([
+                        'dPurchaseUnitPrice'       => $newPrice,
+                        'cPurchaseUnitPriceStatus' => PurchaseOptions::purchasePriceStatus()['pending'],
+                    ]);
+                }
             }
 
             // dUnitPrice stays exactly as it was canvassed.
@@ -265,7 +274,7 @@ class PurchaseOptionsService extends CrudService
         $statuses = PurchaseOptions::purchasePriceStatus();
 
         return $this->newQuery()
-            ->with(['supplier', 'transactionItem.transaction'])
+            ->with(['supplier', 'transactionItem.transaction.client', 'transactionItem.transaction.company'])
             // The renegotiated-price mechanic is for INCLUDED options only —
             // locksUnitPrice() only records a pending price for them, and a
             // request that lived on while the option left the selection would
@@ -400,13 +409,17 @@ class PurchaseOptionsService extends CrudService
      */
     private function formatPriceChangeRequest($option): array
     {
+        $transaction = $option->transactionItem?->transaction;
         return $this->formatOption($option) + [
             'nTransactionId' =>
                 $option->transactionItem?->nTransactionId ?? null,
             'transactionCode' =>
-                $option->transactionItem?->transaction?->strCode ?? null,
+                $transaction?->strCode ?? null,
             'transactionTitle' =>
-                $option->transactionItem?->transaction?->strTitle ?? null,
+                $transaction?->strTitle ?? null,
+            'clientName' => $transaction?->client?->strClientNickName ?? null,
+            'officeNickName' => $transaction?->strOfficeNickName ?? null,
+            'companyName' => $transaction?->company?->strCompanyNickName ?? null,
             'itemName' => $option->transactionItem?->strName ?? null,
             'oldUnitPrice' => $option->getRawOriginal('dUnitPrice'),
             'newUnitPrice' => $option->getRawOriginal('dPurchaseUnitPrice'),

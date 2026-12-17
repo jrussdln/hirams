@@ -582,14 +582,43 @@ export default function useTransaction() {
 
   // ── Filtered list ──────────────────────────────────────────────────────────
   const filteredTransactions = useMemo(() => {
-    const searchLower = debouncedSearch.toLowerCase();
+    const searchLower = debouncedSearch.toLowerCase().trim();
+    const pesoText = (v) =>
+      v == null || v === ""
+        ? ""
+        : `₱ ${Number(v).toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`;
     const list = transactions.filter((t) => {
+      const balance = txnBalanceMap[t.id];
+      const collectible = txnCollectibleMap[t.id]?.collectible;
+      const abc =
+        t.dTotalABC != null && t.dTotalABC !== "" ? t.dTotalABC : collectible;
+
+      // Search across every value visible in the table columns
       const matchesSearch =
         !searchLower ||
-        t.transactionId?.toLowerCase().includes(searchLower) ||
-        t.transactionName?.toLowerCase().includes(searchLower) ||
-        t.clientName?.toLowerCase().includes(searchLower) ||
-        t.companyName?.toLowerCase().includes(searchLower);
+        [
+          t.transactionId, // Code / code beside the title
+          t.transactionName, // Transaction (title)
+          t.clientName, // Client / client ➟ company badge
+          t.companyName, // Company / client ➟ company badge
+          t.createdBy, // PO / Created / OFFICER
+          t.aoName, // AO / OFFICER
+          t.date, // Submission date (formatted)
+          t.deliveryDate, // Delivery date (formatted)
+          t.aoDueDate, // AO due date (formatted)
+          t.dTotalABC, // ABC
+          abc, // ABC / Collection amount
+          pesoText(abc), // ABC / Collection amount (formatted)
+          balance, // Balance
+          pesoText(balance), // Balance (formatted)
+          collectible, // Collection amount
+          pesoText(collectible), // Collection amount (formatted)
+        ]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(searchLower));
       if (!matchesSearch) return false;
 
       const txnCode = String(t.status_code ?? "");
@@ -677,6 +706,8 @@ export default function useTransaction() {
     return list;
   }, [
     transactions,
+    txnBalanceMap,
+    txnCollectibleMap,
     debouncedSearch,
     selectedStatusCode,
     isManagement,
@@ -1185,6 +1216,7 @@ export default function useTransaction() {
             currentUserId: userId,
 
             isManagement,
+            isAccountOfficer,
             isAOTL,
             isProcurementTL,
             isProcurement,
@@ -1209,6 +1241,7 @@ export default function useTransaction() {
             currentUserId: userId,
 
             isManagement,
+            isAccountOfficer,
             isAOTL,
             isProcurementTL,
             isProcurement,

@@ -146,6 +146,20 @@ export default function PrintPreview({
   const [paperSize, setPaperSize] = useState(defaultPaperSize);
   const [orientation, setOrientation] = useState(defaultOrientation);
   const [margin, setMargin] = useState(defaultMargin);
+
+  // `default*` props normally only seed the initial state above. If the
+  // caller changes the configured layout (or a stale/invalid key is replaced,
+  // e.g. "8.5 x 13" → "8.5x13"), sync the live controls so an already-mounted
+  // preview picks up the new sheet instead of staying on the old fallback.
+  React.useEffect(() => {
+    setPaperSize(defaultPaperSize);
+  }, [defaultPaperSize]);
+  React.useEffect(() => {
+    setOrientation(defaultOrientation);
+  }, [defaultOrientation]);
+  React.useEffect(() => {
+    setMargin(defaultMargin);
+  }, [defaultMargin]);
   const [customMargins, setCustomMargins] = useState(DEFAULT_CUSTOM_MARGINS);
   const [scale, setScale] = useState(1);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -383,7 +397,7 @@ export default function PrintPreview({
   const topBarRef = useRef(null);
   const [topBarH, setTopBarH] = useState(0);
 
-  const size = PAPER_SIZES[paperSize];
+  const size = PAPER_SIZES[paperSize] || PAPER_SIZES.A4;
   const marginPreset = MARGINS[margin];
   const isLandscape = orientation === "landscape";
   const isCustomMargin = margin === "Custom";
@@ -915,9 +929,38 @@ export default function PrintPreview({
         panelOpen,
         setPanelOpen,
         editingEnabled,
+        // Live sheet setup picked in the right-panel menu. Pages that must
+        // fit exactly one page (e.g. BIR Form 2307) read these to size their
+        // content to the CHOSEN paper/orientation/margin instead of assuming
+        // the configured default — otherwise changing the picker never
+        // re-trims them and they spill onto page 2.
+        paperSize,
+        orientation,
+        margin,
+        customMargins,
+        marginValues,
       });
     }
-  }, [viewMode, panelOpen, editingEnabled, onControlsReady]);
+    // Depend on the margin primitives, not the `marginValues` object:
+    // presets rebuild that object on every render, which would otherwise
+    // re-fire this callback (and the parent's state update) forever.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    viewMode,
+    panelOpen,
+    editingEnabled,
+    onControlsReady,
+    paperSize,
+    orientation,
+    margin,
+    customMargins,
+    marginValues.top,
+    marginValues.bottom,
+    marginValues.left,
+    marginValues.right,
+    marginValues.header,
+    marginValues.footer,
+  ]);
 
   useEffect(() => {
     const onClosePrint = () => setPanelOpen(false);

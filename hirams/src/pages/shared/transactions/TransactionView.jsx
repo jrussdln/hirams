@@ -26,7 +26,6 @@ import {
   Edit,
   Delete,
   Undo,
-  RequestQuote,
   Replay,
   History,
   Visibility,
@@ -323,18 +322,7 @@ function buildActions(row, opts) {
           actionColor="view"
           onClick={handleView}
         />
-        {(isPricing || isForPurchase) && (
-          <BaseButton
-            icon={<RequestQuote />}
-            tooltip="Direct Cost"            size="small"
-            actionColor="breakdown"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedTransaction(row);
-              setIsDirectCostModalOpen(true);
-            }}
-          />
-        )}
+
         <BaseButton
           icon={<History />}
           tooltip="View Transaction History"
@@ -575,19 +563,7 @@ function buildActions(row, opts) {
             }}
           />
         )}
-        {(isPricing) && (
-          <BaseButton
-            icon={<RequestQuote />}
-            tooltip="Direct Cost"
-            size="small"
-            actionColor="breakdown"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedTransaction(row);
-              setIsDirectCostModalOpen(true);
-            }}
-          />
-        )}
+
         <BaseButton
           icon={<History />}
           tooltip="View Transaction History"
@@ -703,6 +679,9 @@ function buildActions(row, opts) {
                   currentUserId: userId,
 
                   isManagement,
+                  // The workspace reads role flags from route state — without
+                  // this, AO loses the Direct Cost footer button.
+                  isAccountOfficer,
                   itemType,
                   procMode,
                   procSource,
@@ -723,6 +702,9 @@ function buildActions(row, opts) {
                   currentUserId: userId,
 
                   isManagement,
+                  // The workspace reads role flags from route state — without
+                  // this, AO loses the Direct Cost footer button.
+                  isAccountOfficer,
                   itemType,
                   procMode,
                   procSource,
@@ -743,6 +725,9 @@ function buildActions(row, opts) {
                   currentUserId: userId,
 
                   isManagement,
+                  // The workspace reads role flags from route state — without
+                  // this, AO loses the Direct Cost footer button.
+                  isAccountOfficer,
                   itemType,
                   procMode,
                   procSource,
@@ -755,19 +740,7 @@ function buildActions(row, opts) {
             navigate("/transaction-canvas", { state: buildCanvasState(row) });
           }}
         />
-        {(isCanvasFinalize || isForCanvas || isCanvasVerification) && (
-          <BaseButton
-            icon={<RequestQuote />}
-            tooltip="Direct Cost"
-            size="small"
-            actionColor="breakdown"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedTransaction(row);
-              setIsDirectCostModalOpen(true);
-            }}
-          />
-        )}
+
         <BaseButton
           icon={<History />}
           tooltip="View Transaction History"
@@ -874,6 +847,7 @@ function TransactionView(props) {
     isManagement,
     isProcurement,
     isAccountOfficer,
+    isFinanceOfficer,
     userId,
     forCollectionKey,
     forPurchaseKey = "",
@@ -1616,6 +1590,7 @@ function TransactionView(props) {
           transactionId={selectedTransaction.id}
           transactionCode={selectedTransaction.transactionId}
           isManagement={isManagement}
+          isFinanceOfficer={isFinanceOfficer}
           currentUserId={userId}
         />
       )}
@@ -1628,6 +1603,7 @@ function TransactionView(props) {
             setSelectedTransaction(null);
           }}
           transaction={selectedTransaction}
+          isManagement={isManagement}
           isPricingSetting={
             isPricingSetting ||
             forCanvasKey.includes(selectedStatusCode) ||

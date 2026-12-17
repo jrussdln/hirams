@@ -60,12 +60,16 @@ class VoucherService extends CrudService
         $vouchers = Voucher::with([
             // jev.entries is only read for the Closed-voucher hint under the
             // payee (strJevStage below) — the two dAmount columns are enough.
+            'jev:nJEVId,strTitle,cStatus',
             'jev.entries:nJEVId,dAmount',
             'company',
             'supplier:nSupplierId,strSupplierNickName,strSupplierName,strTIN,strAddress',
             'voucher_suppliers.purchase_order.purchaseOrderOptions.purchaseOption.transactionItem.transaction.company',
             'voucher_suppliers.purchase_order.purchaseOrderOptions.purchaseOption.supplier',
             'voucher_assignees.assignee',
+            // Direct-cost vouchers use the linked transaction code in place of
+            // the company's nickname in the assignee header.
+            'directCosts.transaction',
             // The voucher's creator — the Created column's "BY: …" line.
             'user:nUserId,strNickName',
         ])->orderByDesc('nVoucherId')->get();
@@ -152,9 +156,13 @@ class VoucherService extends CrudService
     {
         $voucher = Voucher::with([
             'jev',
+            'company',
             'user:nUserId,strNickName',
+            'supplier:nSupplierId,strSupplierNickName,strSupplierName,strTIN,strAddress',
             'voucher_assignees.assignee',
-            'voucher_assignees.company',
+            // Direct-cost vouchers use the linked transaction code in place of
+            // the company's nickname in the assignee header.
+            'directCosts.transaction',
             'voucher_suppliers.purchase_order.purchaseOrderOptions.purchaseOption.transactionItem.transaction.company',
             // The supplier's EWT / VAT flags — the PO panel derives every
             // line's EWT (and the grand total) from them; without the
@@ -274,15 +282,15 @@ class VoucherService extends CrudService
     {
         $voucher = Voucher::findOrFail($id);
         $voucher->update([
-            'strTitle'      => $data['strTitle'] ?? null,
-            'cType'         => $data['cType'] ?? null,
-            'nTypeId'       => $data['nTypeId'] ?? null,
-            'strNumber'     => $data['strNumber'] ?? null,
-            'cStatus'       => $data['cStatus'] ?? null,
+            'strTitle'      => $data['strTitle'] ?? $voucher->strTitle,
+            'cType'         => $data['cType'] ?? $voucher->cType,
+            'nTypeId'       => $data['nTypeId'] ?? $voucher->nTypeId,
+            'strNumber'     => $data['strNumber'] ?? $voucher->strNumber,
+            'cStatus'       => $data['cStatus'] ?? $voucher->cStatus,
             'nCompanyId'    => $data['nCompanyId'] ?? $voucher->nCompanyId,
             'cPaymentTerms' => $data['cPaymentTerms'] ?? $voucher->cPaymentTerms, // ← add
             'nJEVId'        => $data['nJEVId'] ?? $voucher->nJEVId,
-            'dtCreated'     => $data['dtCreated'] ?? null,
+            'dtCreated'     => $data['dtCreated'] ?? $voucher->dtCreated,
         ]);
         $this->broadcast('updated', $voucher);
 

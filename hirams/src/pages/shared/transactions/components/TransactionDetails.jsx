@@ -51,16 +51,27 @@ function formatDateTime(dateString) {
 }
 
 // ─── Sub-components ────────────────────────────────────────────────────────
-function SectionHeader({ icon: Icon, label, showTopDivider = true }) {
+function SectionHeader({
+  icon: Icon,
+  label,
+  showTopDivider = true,
+  compact = false,
+}) {
   return (
     <>
       {showTopDivider && <Divider sx={{ mb: 1 }} />}
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
-        <Icon sx={{ fontSize: 15, color: "text.secondary", opacity: 0.7 }} />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: compact ? 0.5 : 1 }}>
+        <Icon
+          sx={{
+            fontSize: compact ? 13 : 15,
+            color: "text.secondary",
+            opacity: 0.7,
+          }}
+        />
         <Typography
           variant="overline"
           sx={{
-            fontSize: "0.65rem",
+            fontSize: compact ? "0.58rem" : "0.65rem",
             fontWeight: 600,
             letterSpacing: "0.08em",
             color: "text.secondary",
@@ -70,7 +81,7 @@ function SectionHeader({ icon: Icon, label, showTopDivider = true }) {
           {label}
         </Typography>
       </Box>
-      <Divider sx={{ mb: 1.75 }} />
+      <Divider sx={{ mb: compact ? 1 : 1.75 }} />
     </>
   );
 }
@@ -84,6 +95,8 @@ function FieldItem({
   // The label in CAPS — the sections that carry no icons lean on it to
   // separate the label from the value.
   uppercase = false,
+  // Smaller label + value for the compact summary cards.
+  compact = false,
 }) {
   return (
     <Grid item xs={xs} sm={sm}>
@@ -103,7 +116,7 @@ function FieldItem({
           sx={{
             // The label is a caption, not a headline — it names the value
             // below it, so it stays small.
-            fontSize: "0.65rem",
+            fontSize: compact ? "0.58rem" : "0.65rem",
             fontWeight: 600,
             color: "text.secondary",
             letterSpacing: "0.04em",
@@ -121,7 +134,7 @@ function FieldItem({
           color: "text.primary",
           // The value is the thing being read — it carries the size the
           // label gave up.
-          fontSize: "1rem",
+          fontSize: compact ? "0.8rem" : "1rem",
           fontWeight: 400,
           lineHeight: 1.35,
           // The value sits under the label — indented only when an icon
@@ -319,115 +332,121 @@ const TransactionDetails = ({
       )}
 
       {/* ── Basic Information + Procurement ───────────────────────── */}
-      {/* Single column: the basics, then the procurement facts. */}
+      {/* Two cards on one row, each with its own header and fields. */}
       <Box sx={{ mb: 3 }}>
-        {/* ── Basic Information ────────────────────────────────── */}
-        <Box>
-          <SectionHeader
-            showTopDivider={false}
-            icon={PersonOutlineIcon}
-            label="Basic Information"
-          />
-          <Grid container spacing={0}>
-            <FieldItem label="Title" uppercase xs={12} sm={12}>
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                {details?.strTitle || details?.transactionName || "—"}
-              </Typography>
-            </FieldItem>
-            {/* These three share ONE horizontal row — three stacked
-                label-over-value blocks lined up left to right. */}
-            <FieldItem label="Transaction Code" uppercase xs={12} sm={4}>
-              {details?.strCode || details?.transactionId || "—"}
-            </FieldItem>
-            <FieldItem label="Company" uppercase xs={12} sm={4}>
-              {details?.company?.strCompanyNickName ||
-                details?.companyNickName ||
-                "—"}
-            </FieldItem>
-            <FieldItem label="Client" uppercase xs={12} sm={4}>
-              {/* The transacting office nickname rides along: "clientNick (OfficeNick)". */}
-              {(() => {
-                const nick =
-                  details?.client?.strClientNickName ||
-                  details?.clientNickName ||
-                  "";
-                const office = details?.strOfficeNickName || "";
-                if (nick && office) return `${nick} (${office})`;
-                return nick || "—";
-              })()}
-            </FieldItem>
+        <Grid container spacing={2}>
+          {/* ── Basic Information card (left) ───────────────────── */}
+          <Grid item xs={12} md={8}>
+            <Box
+              sx={{
+                height: "100%",
+                background: colors.slate.cardGlass,
+                border: `0.5px solid ${colors.slate.border}`,
+                borderLeft: `3px solid ${colors.blue.border}`,
+                borderRadius: "8px",
+                px: 1.5,
+                py: 1,
+              }}
+            >
+              <SectionHeader
+                showTopDivider={false}
+                icon={PersonOutlineIcon}
+                label="Basic Information"
+                compact
+              />
+              <Grid container spacing={0}>
+                <FieldItem label="Title" uppercase xs={12} sm={12} compact>
+                  <Box component="span" sx={{ fontWeight: 500 }}>
+                    {details?.strTitle || details?.transactionName || "—"}
+                  </Box>
+                </FieldItem>
+                {/* One row — three label-over-value blocks across. */}
+                <FieldItem
+                  label="Transaction Code"
+                  uppercase
+                  xs={12}
+                  sm={4}
+                  compact
+                >
+                  {details?.strCode || details?.transactionId || "—"}
+                </FieldItem>
+                <FieldItem label="Company" uppercase xs={12} sm={4} compact>
+                  {details?.company?.strCompanyNickName ||
+                    details?.companyNickName ||
+                    "—"}
+                </FieldItem>
+                <FieldItem label="Client" uppercase xs={12} sm={4} compact>
+                  {/* The office nickname rides along: "clientNick (OfficeNick)". */}
+                  {(() => {
+                    const nick =
+                      details?.client?.strClientNickName ||
+                      details?.clientNickName ||
+                      "";
+                    const office = details?.strOfficeNickName || "";
+                    if (nick && office) return `${nick} (${office})`;
+                    return nick || "—";
+                  })()}
+                </FieldItem>
+              </Grid>
+            </Box>
           </Grid>
-        </Box>
 
-        {/* ── Procurement ──────────────────────────────────────── */}
-        <Box sx={{ mt: 3 }}>
-          {/* Top divider back ON — the vertical column separator is gone,
-              so Procurement needs its own top rule like the others. */}
-          <SectionHeader
-            showTopDivider
-            icon={ShoppingCartOutlinedIcon}
-            label="Procurement"
-          />
-          <Grid container spacing={0}>
-            {/* Row 1 — Item Type, Mode, Source AND Total ABC share one
-                line, four blocks across. */}
-            <FieldItem label="Item Type" uppercase xs={12} sm={3}>
-              {String(
-                itemType?.[details?.cItemType] || details?.cItemType || "—",
-              ).toUpperCase()}
-            </FieldItem>
-            <FieldItem label="Mode" uppercase xs={12} sm={3}>
-              {String(
-                procMode?.[details?.cProcMode] || details?.cProcMode || "—",
-              ).toUpperCase()}
-            </FieldItem>
-            <FieldItem label="Source" uppercase xs={12} sm={3}>
-              {String(procSourceLabel || "—").toUpperCase()}
-            </FieldItem>
-            <FieldItem label="Total ABC" uppercase xs={12} sm={3}>
-              {details?.dTotalABC ? (
-                <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
-                  <Typography
-                    component="span"
-                    variant="body2"
-                    sx={{ fontWeight: 600 }}
-                  >
-                    ₱{" "}
-                    {Number(details.dTotalABC).toLocaleString("en-US", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </Typography>
-                </Box>
-              ) : (
-                "—"
-              )}
-            </FieldItem>
+          {/* ── Procurement card (right) ────────────────────────── */}
+          <Grid item xs={12} md={4}>
+            <Box
+              sx={{
+                height: "100%",
+                background: colors.slate.cardGlass,
+                border: `0.5px solid ${colors.slate.border}`,
+                borderLeft: `3px solid ${colors.teal?.border ?? colors.blue.border}`,
+                borderRadius: "8px",
+                px: 1.5,
+                py: 1,
+              }}
+            >
+              <SectionHeader
+                showTopDivider={false}
+                icon={ShoppingCartOutlinedIcon}
+                label="Procurement"
+                compact
+              />
+              <Grid container spacing={0}>
+                <FieldItem label="Item Type" uppercase xs={12} sm={6} compact>
+                  {String(
+                    itemType?.[details?.cItemType] || details?.cItemType || "—",
+                  ).toUpperCase()}
+                </FieldItem>
+                <FieldItem label="Mode" uppercase xs={12} sm={6} compact>
+                  {String(
+                    procMode?.[details?.cProcMode] || details?.cProcMode || "—",
+                  ).toUpperCase()}
+                </FieldItem>
+                <FieldItem label="Source" uppercase xs={12} sm={6} compact>
+                  {String(procSourceLabel || "—").toUpperCase()}
+                </FieldItem>
+                <FieldItem label="Total ABC" uppercase xs={12} sm={6} compact>
+                  {details?.dTotalABC ? (
+                    <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
+                      <Box
+                        component="span"
+                        sx={{ fontWeight: 600 }}
+                      >
+                        ₱{" "}
+                        {Number(details.dTotalABC).toLocaleString("en-US", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </Box>
+                    </Box>
+                  ) : (
+                    "—"
+                  )}
+                </FieldItem>
+              </Grid>
+            </Box>
           </Grid>
-        </Box>
+        </Grid>
       </Box>
-
-      {/* ── Account Officer ──────────────────────────────────────── */}
-      {/* Only shows when an AO is actually assigned — the nickname,
-          then the deadline the officer is on. */}
-      {Boolean(details?.nAssignedAO) && (
-        <Box sx={{ mb: 3 }}>
-          <SectionHeader
-            icon={AssignmentIndOutlinedIcon}
-            label="Account Officer"
-          />
-          <Grid container spacing={0}>
-            <FieldItem label="AO Nickname" uppercase xs={12} sm={6}>
-              {details?.user?.strNickName?.trim() || details?.aoName || "—"}
-            </FieldItem>
-            <FieldItem label="AO Due Date" uppercase xs={12} sm={6}>
-              {(details?.dtAODueDate && formatDateTime(details.dtAODueDate)) ||
-                details?.aoDueDate ||
-                "—"}
-            </FieldItem>
-          </Grid>
-        </Box>
-      )}
 
       {/* ── Schedule ─────────────────────────────────────────────── */}
       <Box>
@@ -455,22 +474,84 @@ const TransactionDetails = ({
         </Grid>
       </Box>
 
-      {/* ── Created By ───────────────────────────────────────────── */}
-      {/* WHO raised it, and WHEN — no label, the row says it. */}
+      {/* ── Meta-details Row (Account Officer / Created By) ───────────────── */}
       <Box sx={{ mt: 3 }}>
         <Divider sx={{ mb: 1 }} />
+        
+        {/* Account Officer Row (only if assigned) */}
+        {Boolean(details?.nAssignedAO) && (
+          <>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 1,
+                rowGap: 0.5,
+                mb: 1.5,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                <AssignmentIndOutlinedIcon
+                  sx={{
+                    fontSize: 15,
+                    color: "text.secondary",
+                    opacity: 0.7,
+                    flexShrink: 0,
+                  }}
+                />
+                <Typography
+                  sx={{
+                    fontSize: "0.65rem",
+                    fontWeight: 600,
+                    color: "text.primary",
+                    letterSpacing: "0.04em",
+                    lineHeight: 1,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {details?.user?.strNickName?.trim() || details?.aoName || "—"}
+                </Typography>
+              </Box>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                <AccessTimeOutlinedIcon
+                  sx={{
+                    fontSize: 15,
+                    color: "text.secondary",
+                    opacity: 0.7,
+                    flexShrink: 0,
+                  }}
+                />
+                <Typography
+                  sx={{
+                    fontSize: "0.65rem",
+                    fontWeight: 600,
+                    color: "text.secondary",
+                    letterSpacing: "0.04em",
+                    lineHeight: 1,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {(details?.dtAODueDate && formatDateTime(details.dtAODueDate)) ||
+                    details?.aoDueDate ||
+                    "—"}
+                </Typography>
+              </Box>
+            </Box>
+            <Divider sx={{ mb: 1.5 }} />
+          </>
+        )}
+
+        {/* Creator Row */}
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
-            // The creator on the left, the moment on the right — the row
-            // spreads them apart instead of stacking them.
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: 1,
             rowGap: 0.5,
-            // The same breathing room the other sections leave under their
-            // header row — the divider must not sit on the text.
             mb: 1,
           }}
         >
@@ -485,8 +566,6 @@ const TransactionDetails = ({
             />
             <Typography
               sx={{
-                // The name and the date wear the LABEL's type: small, bold,
-                // letter-spaced and in caps.
                 fontSize: "0.65rem",
                 fontWeight: 600,
                 color: "text.primary",

@@ -6,6 +6,7 @@ import CompanyAPI from "../../../../api/endpoints/company.api.js";
 import AssigneeAPI from "../../../../api/endpoints/assignee.api.js";
 import VoucherAPI from "../../../../api/endpoints/voucher.api.js";
 import VoucherAssigneeAPI from "../../../../api/endpoints/voucher-assignee.api.js";
+import DirectCostAPI from "../../../../api/endpoints/direct-cost.api.js";
 import { withSpinner, showSwal } from "../../../../components/ui/swal";
 import { Box, Typography, CircularProgress, useTheme } from "@mui/material";
 import { PersonAdd, PersonSearch } from "@mui/icons-material";
@@ -129,6 +130,11 @@ function CreateVoucherModal({
   voucherSupplierTypeKey,
   voucherAssigneeTypeKey,
   paymentTerms, // ← add this prop
+  initialCompanyId = "",
+  initialParticular = "",
+  initialAmount = "",
+  initialUOM = "",
+  directCostId = null,
   // When set, the modal opens straight into EDIT mode over this voucher's
   // info (company / assignee / payment terms) instead of the create flow.
   editVoucher = null,
@@ -187,13 +193,29 @@ function CreateVoucherModal({
       setSelectedAssignee(null);
       setAssigneeForm(initialAssigneeForm);
       setAssigneeErrors({});
-      setVoucherForm(initialVoucherForm);
+      setVoucherForm({
+        ...initialVoucherForm,
+        particular: initialParticular || "",
+        amount: initialAmount ?? "",
+        strUOM: initialUOM || "",
+      });
       setVoucherErrors({});
       setVoucherTitle("");
-      setSelectedCompanyId("");
+      setSelectedCompanyId(
+         initialCompanyId != null && initialCompanyId !== ""
+           ? String(initialCompanyId)
+           : "",
+       );
       setSearchErrors({}); // ← add
     }
-  }, [open, editVoucher]);
+  }, [
+    open,
+    editVoucher,
+    initialCompanyId,
+    initialParticular,
+    initialAmount,
+    initialUOM,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -354,6 +376,9 @@ function CreateVoucherModal({
         });
         const nVoucherId =
           voucherRes?.data?.nVoucherId ?? voucherRes?.nVoucherId;
+        if (nVoucherId == null) {
+          throw new Error("The created voucher did not return an ID.");
+        }
         await VoucherAssigneeAPI.create({
           nVoucherId,
           nAssigneeId: selectedAssignee.nAssigneeId,
@@ -363,6 +388,9 @@ function CreateVoucherModal({
           strUOM: voucherForm.strUOM || null,
           dEWT: Number(voucherForm.ewt || 0), // ← add
         });
+        if (directCostId != null) {
+          await DirectCostAPI.linkVoucher(directCostId, nVoucherId);
+        }
         await onSuccess();
       });
       await showSwal("SUCCESS", {}, { entity, action: "created" });
@@ -401,6 +429,19 @@ function CreateVoucherModal({
           nTypeId: selectedAssignee?.nAssigneeId ?? editVoucher.nTypeId,
           cPaymentTerms: voucherForm.cPaymentTerms || null,
         });
+
+        const firstAssigneeLink = editVoucher.voucher_assignees?.[0];
+        if (firstAssigneeLink && selectedAssignee?.nAssigneeId) {
+          await VoucherAssigneeAPI.update(firstAssigneeLink.nVoucherAssigneeId, {
+            nVoucherId: editVoucher.nVoucherId,
+            nAssigneeId: selectedAssignee.nAssigneeId,
+            strParticular: firstAssigneeLink.strParticular,
+            dAmount: firstAssigneeLink.dAmount,
+            nQuantity: firstAssigneeLink.nQuantity,
+            strUOM: firstAssigneeLink.strUOM,
+            dEWT: firstAssigneeLink.dEWT,
+          });
+        }
         await onSuccess();
       });
       await showSwal("SUCCESS", {}, { entity, action: "updated" });
@@ -629,27 +670,29 @@ function CreateVoucherModal({
       {view === VIEW.EDIT_INFO && editVoucher && (
         <Box>
           {/* COMPANY — the one hard requirement of the edit */}
-          <FormGrid
-            fields={[
-              {
-                name: "nCompanyId",
-                label: "Company",
-                type: "select",
-                options: companyOptions,
-                xs: 12,
-                required: true,
-              },
-            ]}
-            formData={{ nCompanyId: selectedCompanyId }}
-            handleChange={(e) => {
-              const { name, value } = e.target;
-              if (name === "nCompanyId") {
-                setSelectedCompanyId(value);
-                if (searchErrors.nCompanyId) setSearchErrors({});
-              }
-            }}
-            errors={searchErrors}
-          />
+          {companyOptions.length > 0 && (
+            <FormGrid
+              fields={[
+                {
+                  name: "nCompanyId",
+                  label: "Company",
+                  type: "select",
+                  options: companyOptions,
+                  xs: 12,
+                  required: true,
+                },
+              ]}
+              formData={{ nCompanyId: selectedCompanyId }}
+              handleChange={(e) => {
+                const { name, value } = e.target;
+                if (name === "nCompanyId") {
+                  setSelectedCompanyId(value);
+                  if (searchErrors.nCompanyId) setSearchErrors({});
+                }
+              }}
+              errors={searchErrors}
+            />
+          )}
 
           {/* ASSIGNEE — the card and the search field never show together:
               the card sits with a Change button on its right, and Change

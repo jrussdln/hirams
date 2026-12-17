@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Box, Typography } from "@mui/material";
-import { ArrowBack, Undo } from "@mui/icons-material";
+import { ArrowBack, Undo, ArticleOutlined, DescriptionOutlined } from "@mui/icons-material";
+import MiniBaseButton from "../../../components/ui/form/MiniBaseButton";
 import { useTheme } from "@mui/material/styles";
 import PageLayout from "../../../components/layouts/page/content-page";
 import BaseButton from "../../../components/ui/form/BaseButton";
@@ -43,6 +44,9 @@ export default function PricingSetView(props) {
     clientNickName,
     priceSettingKey,
     priceFinalizeVerificationKey,
+    directCostModalOpen,
+    setDirectCostModalOpen,
+    directCostCount,
     handleStatusChanged,
     beginLocalAction,
     cancelLocalAction,
@@ -70,6 +74,52 @@ export default function PricingSetView(props) {
       loading={loading || setsLoading}
       footerLActions={footerLActions}
       footerRActions={footerActions ?? null}
+      subFooter={
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            width: "100%",
+            height: "100%",
+            padding: "0 1rem",
+          }}
+        >
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.75,
+              pr: 1,
+            }}
+          >
+            <ArticleOutlined sx={{ fontSize: "0.8rem", color: "white", display: "flex", alignItems: "center" }} />
+            <Typography
+              sx={{
+                fontSize: "0.65rem",
+                fontWeight: 700,
+                color: "white",
+                textTransform: "uppercase",
+                letterSpacing: "0.025em",
+              }}
+            >
+              RELATED PAGES
+            </Typography>
+          </Box>
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <MiniBaseButton
+              label="Direct Cost"
+              icon={icons.breakdown}
+              color="white"
+              bg="rgba(255, 255, 255, 0.15)"
+              border="rgba(255, 255, 255, 0.3)"
+              hoverBg="rgba(255, 255, 255, 0.25)"
+              onClick={() => setDirectCostModalOpen(true)}
+              badgeCount={directCostCount}
+            />
+          </Box>
+        </div>
+      }
     >
       {statusChangedAlert && (
         <Box
@@ -149,6 +199,8 @@ export default function PricingSetView(props) {
         statusChangedAlert={statusChangedAlert}
         onActionsReady={setFooterActions}
         onLoadingChange={setSetsLoading}
+        directCostModalOpen={directCostModalOpen}
+        setDirectCostModalOpen={setDirectCostModalOpen}
       />
     </PageLayout>
   );

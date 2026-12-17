@@ -14,7 +14,14 @@ class DirectCost extends Model
     protected $fillable = [
         'nTransactionID',
         'nDirectCostOptionID',
-        'dAmount'
+        'nVoucherID',
+        'dAmount',
+        'cStatus'
+    ];
+
+    protected $casts = [
+        'nVoucherID' => 'integer',
+        'dAmount' => 'float',
     ];
 
     /*
@@ -29,6 +36,15 @@ class DirectCost extends Model
             DirectCostOptions::class,
             'nDirectCostOptionID',
             'nDirectCostOptionID'
+        );
+    }
+
+    public function voucher()
+    {
+        return $this->belongsTo(
+            Voucher::class,
+            'nVoucherID',
+            'nVoucherId'
         );
     }
 

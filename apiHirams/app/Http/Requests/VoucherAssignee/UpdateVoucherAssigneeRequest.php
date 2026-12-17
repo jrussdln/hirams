@@ -18,11 +18,11 @@ class UpdateVoucherAssigneeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // ❌ REMOVED nCompanyId validation
-            'strParticular' => 'required|string',
+            'nAssigneeId'   => 'nullable|integer|exists:tblassignees,nAssigneeId',
+            'strParticular' => 'nullable|string',
             'nQuantity'     => 'nullable|integer|min:1',
             'strUOM'        => 'nullable|string|max:20',
-            'dAmount'       => 'required|numeric|min:0.01',
+            'dAmount'       => 'nullable|numeric|min:0',
             // Omitted from the request → absent from $validated → the
             // stored dEWT is left untouched rather than reset to 0.
             'dEWT'          => 'nullable|numeric|min:0',

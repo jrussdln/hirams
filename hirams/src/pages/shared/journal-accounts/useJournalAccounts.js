@@ -215,10 +215,35 @@ export default function useJournalAccounts() {
   }, []);
   // ── Computed Values ───────────────────────────────────────────────────
   const filteredJournalAccounts = useMemo(() => {
-    const searchLower = search.toLowerCase();
-    return journalAccounts.filter((account) =>
-      account.accountName?.toLowerCase().includes(searchLower),
-    );
+    const q = search.trim().toLowerCase();
+    if (!q) return journalAccounts;
+
+    // The tree shows the count of linked children under each parent row
+    // ("N linked accounts") — build it from the full list so it stays
+    // searchable just like the other rendered values.
+    const childCountById = {};
+    journalAccounts.forEach((a) => {
+      if (a.nParentAccountId) {
+        childCountById[a.nParentAccountId] =
+          (childCountById[a.nParentAccountId] || 0) + 1;
+      }
+    });
+
+    return journalAccounts.filter((account) => {
+      const childCount = childCountById[account.id] || 0;
+      // Name · Linked chip · linked-account count — every row cell value
+      return [
+        account.accountName, // account name (primary text)
+        account.strAccountName,
+        account.display_name,
+        account.nRecordId ? "Linked" : null, // synced chip
+        childCount > 0
+          ? `${childCount} linked account${childCount === 1 ? "" : "s"}`
+          : null, // child count line
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
+    });
   }, [journalAccounts, search]);
 
   const accountTree = useMemo(() => {

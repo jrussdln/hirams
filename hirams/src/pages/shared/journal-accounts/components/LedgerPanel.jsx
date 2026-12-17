@@ -944,10 +944,12 @@ function LedgerPanel({
   );
 
   // ── Ledger-wide search ────────────────────────────────────────────────
-  // Matches account names AND the entry rows themselves — JEV number, title,
-  // payee / supplier, company, counterpart account, date and amount. A row
-  // stays visible when it matches on its own or sits above a matching
-  // descendant, so the tree context around a result is never lost.
+  // Matches every value printed by the report: the account rows (name,
+  // "Linked" chip, linked-account count, Debit / Credit / Total) and the
+  // entry rows (date, JEV no., title/particulars + its counterpart tooltip,
+  // and the Debit / Credit figures). A row stays visible when it matches on
+  // its own or sits above a matching descendant, so the tree context around
+  // a result is never lost.
   const searchResult = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return null;
@@ -957,42 +959,74 @@ function LedgerPanel({
       String(value).trim() !== "" &&
       String(value).toLowerCase().includes(q);
 
+    // Debit / Credit cells print only NON-ZERO amounts, always as an absolute
+    // grouped figure (with an optional ₱ prefix in a tooltip). Skipping zero
+    // stops "0.00" from matching every row in the report.
+    const moneyTerms = (amount) => {
+      const n = Number(amount) || 0;
+      if (n === 0) return [];
+      const text = fmtAmt(Math.abs(n));
+      return [text, `₱${text}`, Math.abs(n).toFixed(2), String(Math.abs(n))];
+    };
+
     const entryMatches = (e) => {
       const jev = e?.jev ?? {};
       const jId = e?.nJEVId != null ? String(e.nJEVId) : null;
       const amt = Number(e?.dAmount) || 0;
       const selfId = e?.nJournalAccountId;
-      // The other side of the JEV is the old "Particulars" fallback — a
-      // search for a counterpart account should find both posted lines.
+      // Mirror EntryBranch: the Particulars tooltip lists the OTHER side of
+      // the posting (opposite sign), not every sibling line on the JEV.
       const counterparts = (byJev[e?.nJEVId] || [])
-        .filter((s) => s !== e && s?.nJournalAccountId !== selfId)
+        .filter(
+          (s) =>
+            s !== e &&
+            s?.nJournalAccountId !== selfId &&
+            (Number(s.dAmount) < 0) !== (amt < 0),
+        )
         .map((s) => nameById[s.nJournalAccountId])
         .filter(Boolean);
 
       return [
-        jev.strJEVNumber,
-        jev.strTitle,
-        jev.dtOccur,
-        jev.dtOccur ? formatDay(jev.dtOccur) : null,
-        jId ? payeeByJevId[jId] : null,
-        jId ? receivedSupplierByJevId[jId] : null,
+        jev.strJEVNumber, // JEV No.
+        jev.strTitle, // Title / Particulars
+        jev.dtOccur, // Date (raw)
+        jev.dtOccur ? formatDay(jev.dtOccur) : null, // Date (rendered)
+        jId ? payeeByJevId[jId] : null, // voucher payee
+        jId ? receivedSupplierByJevId[jId] : null, // "Received Purchases from …"
         jId ? companyByJevId[jId] : null,
         jev.company?.strCompanyNickName,
         jev.company?.strCompanyName,
         nameById[selfId],
-        ...counterparts,
-        // Raw value, grouped value and plain digits — so "1234.56" finds
-        // an amount printed as "1,234.56" too.
-        e?.dAmount,
-        fmtAmt(amt),
-        Math.abs(amt).toFixed(2),
-        String(Math.abs(amt)),
+        ...counterparts, // Particulars tooltip
+        ...moneyTerms(amt), // Debit / Credit (grouped, ₱ and plain digits)
+      ].some(hits);
+    };
+
+    // Account rows print a name, a "Linked" chip, a linked-account count and
+    // the Debit / Credit / Total figures — all searchable too.
+    const accountRowMatches = (x) => {
+      const node = x.node;
+      const kidCount = node.children?.length ?? 0;
+      const t = totalsById[node.id] ?? { from: 0, to: 0, net: 0 };
+      const netText =
+        t.net === 0
+          ? null
+          : `${t.net < 0 ? "-" : ""}${fmtAmt(Math.abs(t.net))}`;
+      return [
+        node.accountName,
+        node.nRecordId ? "Linked" : null,
+        kidCount > 0
+          ? `${kidCount} linked account${kidCount === 1 ? "" : "s"}`
+          : null,
+        ...moneyTerms(t.from / 100), // Debit total
+        ...moneyTerms(t.to / 100), // Credit total
+        ...(netText ? [netText, `₱${netText}`] : []), // Total / balance
       ].some(hits);
     };
 
     const nameHitKeys = new Set();
     treeRows.forEach((x) => {
-      if (hits(x.node.accountName)) nameHitKeys.add(rowKeyOf(x));
+      if (accountRowMatches(x)) nameHitKeys.add(rowKeyOf(x));
     });
 
     // Only matching entries reach EntryBranch. An account whose NAME matched
@@ -1049,6 +1083,7 @@ function LedgerPanel({
     payeeByJevId,
     receivedSupplierByJevId,
     companyByJevId,
+    totalsById,
   ]);
 
   const displayEntriesFor = (node, key) => {
@@ -1333,7 +1368,9 @@ function LedgerPanel({
                     <Box
                       component="button"
                       type="button"
-                      onClick={() => onExport?.(companyIdByJevId)}
+                      onClick={() =>
+                        onExport?.(companyIdByJevId, dateRange, "overall")
+                      }
                       aria-label="Export overall ledger"
                       title="Export overall ledger"
                       sx={{
@@ -1864,11 +1901,13 @@ function LedgerPanel({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              // The export re-runs this panel's exact filter
-                              // chain — hand it the voucher / inventory
-                              // company map so its Company filter resolves
-                              // the same entries the screen shows.
-                              onExport?.(companyIdByJevId);
+                              // This per-account export re-runs this panel's
+                              // exact filter chain — hand it the chosen date
+                              // range plus the voucher / inventory company
+                              // map so it matches the rows on screen. (The
+                              // header's Overall Export is the one that uses
+                              // the current-year window instead.)
+                              onExport?.(companyIdByJevId, dateRange, "account");
                             }}
                             aria-label="Export this ledger"
                             title="Export this ledger"

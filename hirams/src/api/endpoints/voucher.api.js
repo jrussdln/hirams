@@ -2,6 +2,7 @@ import api from "../axios.js";
 
 export const VoucherAPI = {
   getVouchers: (config) => api.get("vouchers", config),
+  getVoucher: (nVoucherId) => api.get(`vouchers/${nVoucherId}`),
   createVoucher: (payload) => api.post("vouchers", payload),
   // Edits the voucher INFO (title, company, payee, payment terms). The
   // update endpoint nulls every omitted column, so the caller must send the

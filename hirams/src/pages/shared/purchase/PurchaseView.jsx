@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Typography, useTheme } from "@mui/material";
-import { Replay } from "@mui/icons-material";
+import { Replay, DescriptionOutlined, ArticleOutlined } from "@mui/icons-material";
 import PageLayout from "../../../components/layouts/page/content-page";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import TransactionDetails from "../transactions/components/TransactionDetails";
@@ -14,6 +14,7 @@ import MiniBaseButton from "../../../components/ui/form/MiniBaseButton";
 import DRPanel from "./components/DR-SIPreview";
 import ForPurchasePanel from "./components/ForPurchasePanel";
 import DirectCostModal from "../transactions/modal/DirectCostModal";
+import CostBreakdownModal from "../pricing/modal/CostBreakdownModal";
 import ArchiveModal from "../archive/modal/ArchiveModal";
 import AlertStructure from "../../../components/ui/structure/AlertStructure";
 import TransactionItemsTable from "../canvas/components/TransactionItemsTable";
@@ -151,7 +152,13 @@ export default function PurchaseView(props) {
     completeModalOpen,
     setCompleteModalOpen,
     directCostModalOpen,
+    directCostCount,
     setDirectCostModalOpen,
+    isCostBreakdownOpen,
+    setIsCostBreakdownOpen,
+    pricingSet,
+    unitSellingPrices,
+    pricingTaxes,
     confirmDrPrint,
     setConfirmDrPrint,
     confirmSiPrint,
@@ -249,8 +256,6 @@ export default function PurchaseView(props) {
     !statusChangedAlert &&
     deliveredOptions.length > 0;
 
-  const siReady = totalPurchaseProgress === 100 && salesInvoiceItems.length > 0;
-
   if (confirmDrPrint && transaction) {
     return (
       <DRPanel
@@ -281,53 +286,75 @@ export default function PurchaseView(props) {
       subtitle={`${currentStatusLabel || ""} / ${transactionCode || ""}`}
       scrollRef={scrollRef}
       subFooter={
-        isPrintDrAvailable && (
-          <div
-            style={{
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            width: "100%",
+            height: "100%",
+            padding: "0 1rem",
+          }}
+        >
+          <Box
+            sx={{
               display: "flex",
-              justifyContent: "space-between",
               alignItems: "center",
-              width: "100%",
-              height: "100%",
-              padding: "0 1rem",
+              gap: 0.75,
+              pr: 1,
             }}
           >
-            <Box
+            <ArticleOutlined sx={{ fontSize: "0.8rem", color: "white", display: "flex", alignItems: "center" }} />
+            <Typography
               sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.75,
-                pr: 1,
+                fontSize: "0.65rem",
+                fontWeight: 700,
+                color: "white",
+                textTransform: "uppercase",
+                letterSpacing: "0.025em",
               }}
             >
-              {React.cloneElement(icons.print, {
-                sx: { fontSize: "0.8rem", color: "white" },
-              })}
-              <Typography
-                sx={{
-                  fontSize: "0.65rem",
-                  fontWeight: 700,
-                  color: "white",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.025em",
-                }}
-              >
-                {siReady
-                  ? "DELIVERY RECEIPT/SALES INVOICE IS NOW AVAILABLE!"
-                  : "DELIVERY RECEIPT IS NOW AVAILABLE!"}
-              </Typography>
-            </Box>
-            <MiniBaseButton
-              label="VIEW"
-              icon={icons.view}
-              color="white"
-              bg="rgba(255, 255, 255, 0.15)"
-              border="rgba(255, 255, 255, 0.3)"
-              hoverBg="rgba(255, 255, 255, 0.25)"
-              onClick={() => setConfirmDrPrint(true)}
-            />
-          </div>
-        )
+              RELATED PAGES
+            </Typography>
+          </Box>
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            {(isManagement || isAccountOfficer || isFinanceOfficer) && !isCompareActive && (
+              <MiniBaseButton
+                label="Direct Cost"
+                icon={icons.breakdown}
+                color="white"
+                bg="rgba(255, 255, 255, 0.15)"
+                border="rgba(255, 255, 255, 0.3)"
+                hoverBg="rgba(255, 255, 255, 0.25)"
+                onClick={() => setDirectCostModalOpen(true)}
+                badgeCount={directCostCount}
+              />
+            )}
+            {!isCompareActive && !statusChangedAlert && (
+              <MiniBaseButton
+                label="Cost Breakdown"
+                icon={icons.breakdown}
+                color="white"
+                bg="rgba(255, 255, 255, 0.15)"
+                border="rgba(255, 255, 255, 0.3)"
+                hoverBg="rgba(255, 255, 255, 0.25)"
+                onClick={() => setIsCostBreakdownOpen(true)}
+                disabled={itemsLoading}
+              />
+            )}
+            {isPrintDrAvailable && (
+              <MiniBaseButton
+                label="PREVIEW DR/SI"
+                icon={<DescriptionOutlined />}
+                color="white"
+                bg="rgba(255, 255, 255, 0.15)"
+                border="rgba(255, 255, 255, 0.3)"
+                hoverBg="rgba(255, 255, 255, 0.25)"
+                onClick={() => setConfirmDrPrint(true)}
+              />
+            )}
+          </Box>
+        </div>
       }
       headerRight={
         !limitedContent ? (
@@ -391,14 +418,15 @@ export default function PurchaseView(props) {
       }
       footerRActions={
         <>
+
+
+
+
+
+
           {forPurchaseKey.includes(statusCode) &&
             !isCompareActive &&
             !statusChangedAlert &&
-            /* Delivery details are the PROCUREMENT side of an order —
-               the assigned AO, management, and now Proc / Proc TL all
-               update them. Finance reads this page but never edits
-               delivery details, so the button stays away from them;
-               the DR / SI / collection buttons below still show. */
             (isAssignedToMe || isProcurement || isProcurementTL) &&
             !isFinanceOfficer && (
               <BaseButton
@@ -407,50 +435,6 @@ export default function PurchaseView(props) {
                 onClick={() => setDeliveryModalOpen(true)}
                 actionColor="info"
               />
-            )}
-
-          {/* Direct Cost lives here too — right after Delivery Info.
-              Management and finance both carry it, same purchase view. */}
-          {(isManagement || isAccountOfficer || isFinanceOfficer) &&
-            !isCompareActive && (
-              <BaseButton
-                label="Direct Cost"
-                icon={icons.breakdown}
-                onClick={() => setDirectCostModalOpen(true)}
-                actionColor="breakdown"
-              />
-            )}
-
-          {forPurchaseKey.includes(statusCode) &&
-            !isCompareActive &&
-            isAssignedToMe && (
-              <>
-                {!statusChangedAlert &&
-                  salesInvoiceItems.length > 0 &&
-                  totalPurchaseProgress === 100 && (
-                    <>
-                      {/* Print SI button removed */}
-                      <BaseButton
-                        label="For Collection"
-                        icon={icons.print}
-                        onClick={() => setActionModal("for_collection")}
-                        actionColor="submit"
-                        disabled={
-                          statusChangedAlert ||
-                          salesInvoiceItems.length === 0 ||
-                          totalPurchaseProgress < 100
-                        }
-                        tooltip={
-                          salesInvoiceItems.length === 0
-                            ? "No collectible items yet"
-                            : totalPurchaseProgress < 100
-                              ? "All purchase items must be 100% complete before proceeding to collection"
-                              : ""
-                        }
-                      />
-                    </>
-                  )}
-              </>
             )}
           {!statusChangedAlert && showReassignAO && (
             <BaseButton
@@ -703,7 +687,18 @@ export default function PurchaseView(props) {
         onClose={() => setDirectCostModalOpen(false)}
         transaction={transaction}
         isManagement={isManagement || isAccountOfficer}
+        isFinanceOfficer={isFinanceOfficer}
         isPricingSetting={false}
+      />
+      <CostBreakdownModal
+        open={isCostBreakdownOpen}
+        onClose={() => setIsCostBreakdownOpen(false)}
+        transaction={transaction}
+        selectedSet={pricingSet}
+        items={items}
+        unitSellingPrices={unitSellingPrices}
+        clientName={transaction?.clientName}
+        taxes={pricingTaxes}
       />
       <AlertStructure
         open={false}

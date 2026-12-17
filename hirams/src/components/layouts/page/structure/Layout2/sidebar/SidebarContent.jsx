@@ -241,6 +241,14 @@ const SidebarContent = ({
                   >
                     {navConfig.management.accounting.map(renderNavItem)}
                   </SectionGroup>
+
+                  <SectionGroup
+                    label={SECTION_LABELS.reports}
+                    activeSection={activeSection}
+                    {...{ collapsed, forceExpanded }}
+                  >
+                    {renderNavItem(navConfig.management.reports)}
+                  </SectionGroup>
                 </>
               )}
 

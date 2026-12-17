@@ -165,6 +165,7 @@ const TransactionNavSection = ({ collapsed, forceExpanded, onItemClick }) => {
       "/transaction-for-purchase",
       "/transaction-for-collection",
       "/preview-pricing",
+      "/add-bulk-item",
     ].includes(location.pathname);
 
   return (

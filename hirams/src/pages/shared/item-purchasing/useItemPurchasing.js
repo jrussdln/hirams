@@ -11,6 +11,12 @@ import {
   getToDeliver,
   getDelivered,
 } from "../../../utils/helpers/purchaseProgress.js";
+import {
+  fmtDate,
+  fmtPHP,
+  fmtQty,
+} from "../../../utils/formatters/formatter.js";
+import { ewtOfOption, totalEWT } from "../../../utils/helpers/calculateEWT.js";
 
 // Every option fully received (and every option has a real ordered qty) →
 // the Pending Receipt card would render with ALL of its rows hidden.
@@ -456,23 +462,81 @@ export default function useItemPurchasing() {
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       result = result.filter((po) => {
-        if (String(po.nPurchaseOrderId).includes(q)) return true;
-        if ((po.strPurchaseOrderNo ?? "").toLowerCase().includes(q))
-          return true;
-        return (po.purchase_order_options || []).some((o) => {
+        const opts = po.purchase_order_options || [];
+        const total = opts.reduce(
+          (s, o) =>
+            s +
+            (Number(o.purchase_option?.nQuantity) || 0) *
+              (Number(o.purchase_option?.dUnitPrice) || 0),
+          0,
+        );
+        const freight = Number(po.dFreight) || 0;
+        const ewtTotal = totalEWT(opts);
+
+        // Card header — code, AO / supplier / company, status, dates, amounts
+        const poValues = [
+          po.nPurchaseOrderId,
+          po.strPurchaseOrderNo,
+          po.cStatus,
+          itemPurchasingStatus?.[po.cStatus], // status label
+          po.dtPurchaseOrderCreated,
+          po.dtPurchaseOrderCreated && fmtDate(po.dtPurchaseOrderCreated),
+          po.dtCancelled,
+          po.dtCancelled && fmtDate(po.dtCancelled),
+          String(po.nStatus) === String(cancelledPOKey) ? "Cancelled" : null,
+          total,
+          fmtPHP(total),
+          freight,
+          freight > 0 ? `Freight: ${fmtPHP(freight)}` : "No Freight",
+          ewtTotal,
+          ewtTotal > 0 ? `EWT: ${fmtPHP(ewtTotal)}` : "No EWT",
+        ];
+
+        // Every value rendered by the item rows of the card
+        const lineValues = opts.flatMap((o) => {
           const opt = o.purchase_option ?? {};
           const sup = opt.supplier ?? {};
-          const txItem = opt.transaction_item ?? {};
+          const txItem = opt.transaction_item ?? opt.transactionItem ?? {};
+          const tx = txItem.transaction ?? {};
+          const qty = Number(opt.nQuantity ?? 0);
+          const price = Number(opt.dUnitPrice ?? 0);
+          const lineTotal = qty * price;
+          const ewt = ewtOfOption(opt);
           return [
             sup.strSupplierName,
             sup.strSupplierNickName,
             txItem.strName,
             opt.strBrand,
             opt.strModel,
+            [opt.strBrand, opt.strModel].filter(Boolean).join(" · "),
             opt.strProductCode,
             opt.strSpecs,
-          ].some((f) => f && String(f).toLowerCase().includes(q));
+            opt.strUOM, // QTY unit
+            qty, // QTY
+            fmtQty(qty),
+            price, // Unit Price
+            fmtPHP(price),
+            lineTotal, // Total
+            fmtPHP(lineTotal),
+            tx.strCode, // transaction code badge / code line
+            tx.client?.strClientNickName,
+            tx.client?.strClientName,
+            tx.company?.strCompanyNickName,
+            tx.user?.strNickName, // AO badge
+            tx.dtDelivery,
+            tx.dtDelivery && fmtDate(tx.dtDelivery),
+            ewt,
+            fmtPHP(ewt),
+            Number(opt.bAddOn) === 1 || opt.bAddOn === true ? "ADD-ONS" : null,
+            fmtQty(getToReceive(opt)), // To Receive
+            fmtQty(getToDeliver(opt)), // For Delivery
+            fmtQty(getDelivered(opt)), // Delivered
+          ];
         });
+
+        return [...poValues, ...lineValues]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(q));
       });
     }
 
@@ -486,6 +550,7 @@ export default function useItemPurchasing() {
     forDeliveryKey,
     deliveredKey,
     cancelledPOKey,
+    itemPurchasingStatus,
     search,
     isManagement,
     isFinanceOfficer,

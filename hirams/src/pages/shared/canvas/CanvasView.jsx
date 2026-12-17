@@ -6,7 +6,11 @@ import { useTheme } from "@mui/material/styles";
 import { Replay } from "@mui/icons-material";
 import BaseButton from "../../../components/ui/form/BaseButton";
 import MiniBaseButton from "../../../components/ui/form/MiniBaseButton";
-import { ReceiptLongOutlined } from "@mui/icons-material";
+import {
+  PrintOutlined,
+  DescriptionOutlined,
+  ArticleOutlined,
+} from "@mui/icons-material";
 import TransactionDetails from "../transactions/components/TransactionDetails";
 import TransactionItemsTable from "./components/TransactionItemsTable";
 import PricingPanel from "../pricing/components/PricingPanel";
@@ -73,6 +77,7 @@ export default function CanvasView(props) {
     transacstatus,
     currentStatusLabel,
     isManagement,
+    isFinanceOfficer = false,
     isProcurement,
     isAccountOfficer,
     isAOTL,
@@ -414,24 +419,8 @@ export default function CanvasView(props) {
               actionColor="revert"
             />
           )}
-          {/* Direct Cost lives here now — moved out of the transactions
-              action column for the canvas statuses. */}
-          <BaseButton
-            label="Direct Cost"
-            icon={icons.breakdown}
-            onClick={() => setDirectCostModalOpen(true)}
-            disabled={itemsLoading || statusChangedAlert}
-            actionColor="breakdown"
-          />
-          {showCostBreakdown && (
-            <BaseButton
-              label="Cost Breakdown"
-              icon={icons.breakdown}
-              onClick={() => setIsCostBreakdownOpen(true)}
-              disabled={itemsLoading || statusChangedAlert}
-              actionColor="breakdown"
-            />
-          )}
+
+
           {showCostBreakdown && (isManagement || isProcurement) && (
             <BaseButton
               label="Update Status"
@@ -494,52 +483,73 @@ export default function CanvasView(props) {
         </>
       }
       subFooter={
-        showExportSubFooter ? (
-          <div
-            style={{
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            width: "100%",
+            height: "100%",
+            padding: "0 1rem",
+          }}
+        >
+          <Box
+            sx={{
               display: "flex",
-              justifyContent: "space-between",
               alignItems: "center",
-              width: "100%",
-              height: "100%",
-              padding: "0 1rem",
+              gap: 0.75,
+              pr: 1,
             }}
           >
-            <Box
+            <ArticleOutlined sx={{ fontSize: "0.8rem", color: "white", display: "flex", alignItems: "center" }} />
+            <Typography
               sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 0.75,
-                pr: 1,
+                fontSize: "0.65rem",
+                fontWeight: 700,
+                color: "white",
+                textTransform: "uppercase",
+                letterSpacing: "0.025em",
               }}
             >
-              <ReceiptLongOutlined sx={{ fontSize: "0.8rem", color: "white" }} />
-              <Typography
-                sx={{
-                  fontSize: "0.65rem",
-                  fontWeight: 700,
-                  color: "white",
-                  letterSpacing: "0.025em",
-                }}
-              >
-                {isPreCanvasAwardExport
-                  ? "PRE-CANVASS PRICING REPORT IS NOW AVAILABLE!"
-                  : "TRANSACTION PRICINGS IS NOW AVAILABLE!"}
-              </Typography>
-            </Box>
-            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              RELATED PAGES
+            </Typography>
+          </Box>
+          <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+            <MiniBaseButton
+              label="Direct Cost"
+              icon={icons.breakdown}
+              color="white"
+              bg="rgba(255, 255, 255, 0.15)"
+              border="rgba(255, 255, 255, 0.3)"
+              hoverBg="rgba(255, 255, 255, 0.25)"
+              onClick={() => setDirectCostModalOpen(true)}
+              badgeCount={existingDirectCosts?.filter(c => String(c.cStatus || "").trim() === "P").length || 0}
+            />
+            {showCostBreakdown && (
               <MiniBaseButton
-                label="VIEW"
-                icon={icons.view}
+                label="Cost Breakdown"
+                icon={icons.breakdown}
+                color="white"
+                bg="rgba(255, 255, 255, 0.15)"
+                border="rgba(255, 255, 255, 0.3)"
+                hoverBg="rgba(255, 255, 255, 0.25)"
+                onClick={() => setIsCostBreakdownOpen(true)}
+                disabled={itemsLoading || statusChangedAlert}
+              />
+            )}
+            {showExportSubFooter && (
+              <MiniBaseButton
+                label="PREVIEW PRICINGS"
+                icon={<DescriptionOutlined />}
                 color="white"
                 bg="rgba(255, 255, 255, 0.15)"
                 border="rgba(255, 255, 255, 0.3)"
                 hoverBg="rgba(255, 255, 255, 0.25)"
                 onClick={() => setIsExportCanvasOpen(true)}
               />
-            </Box>
-          </div>
-        ) : null
+            )}
+          </Box>
+        </div>
       }
     >
       <Box>
@@ -883,6 +893,7 @@ export default function CanvasView(props) {
         }}
         transaction={transaction}
         isManagement={isManagement || isAccountOfficer}
+        isFinanceOfficer={isFinanceOfficer}
         isPricingSetting={forCanvasKey.includes(selectedStatusCode)}
       />
     </PageLayout>

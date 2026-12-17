@@ -4,6 +4,7 @@ export const SECTION_LABELS = {
   transaction: "TRANSACTION",
   records: "RECORDS",
   accounting: "ACCOUNTING",
+  reports: "REPORTS",
 };
 
 // Which pages belong to which sidebar section (SECTION_LABELS value) —
@@ -44,4 +45,5 @@ export const SECTION_ROUTES = {
     "/jev-update",
     "/journal-account",
   ],
+  [SECTION_LABELS.reports]: ["/reports"],
 };

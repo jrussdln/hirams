@@ -215,12 +215,18 @@ export default function useSupplier() {
         return false;
       if (!debouncedSearch.trim()) return true;
       const q = debouncedSearch.toLowerCase();
-      return (
-        supplier.supplierName?.toLowerCase().includes(q) ||
-        supplier.supplierNickName?.toLowerCase().includes(q) ||
-        supplier.supplierTIN?.toLowerCase().includes(q) ||
-        supplier.address?.toLowerCase().includes(q)
-      );
+      return [
+        supplier.supplierName, // Name (primary)
+        supplier.supplierNickName, // Name (secondary)
+        supplier.optionsCount > 0 &&
+          `${supplier.optionsCount} item${supplier.optionsCount === 1 ? "" : "s"}`, // Name (item count)
+        supplier.address, // Address/TIN (primary)
+        supplier.supplierTIN, // Address/TIN (secondary)
+        supplier.vat, // TAX (VAT)
+        supplier.ewt, // TAX (EWT)
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
     });
   }, [suppliers, selectedStatusCode, debouncedSearch]);
 

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState, useMemo, useRef } from "react";import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState, useMemo, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import PurchaseOrderAPI from "../../../api/endpoints/purchase-order.api.js";
 import VoucherAPI from "../../../api/endpoints/voucher.api.js";
 import InventoryAPI from "../../../api/endpoints/inventory.api.js";
 import UserAPI from "../../../api/endpoints/user.api.js";
 import { totalEWT } from "../../../utils/helpers/calculateEWT.js";
+import { fmtPHP } from "../../../utils/formatters/formatter.js";
 import { fmtDateTime } from "../../../utils/helpers/timeZone";
 import {
   getItem,
@@ -14,8 +16,52 @@ import {
 import { withSpinner } from "../../../components/ui/swal";
 import useKeysLabels from "../../../hooks/useKeysLabels.js";
 
+// Next-action hints printed under the payee on Closed vouchers — mirrors
+// VoucherView's JEV_STAGE_LABELS so search covers that computed label too.
+const JEV_STAGE_LABELS = {
+  "no-jev": "Add JEV now!",
+  "no-entries": "No Entries at this moment.",
+  unbalanced: "JEV Entries not yet balanced.",
+  "pending-finalize": "Pending JEV Finalize",
+  "pending-paid": "Pending Mark as Paid",
+};
+
+// The Amount column's three figures — same derivation tableRows uses, shared
+// here so search matches the values actually rendered (gross / EWT / freight).
+const computeVoucherAmounts = (v, isAssigneeType) => {
+  const supplierLinks = v.voucher_suppliers ?? [];
+  const amount = isAssigneeType
+    ? (v.voucher_assignees ?? []).reduce(
+        (sum, a) =>
+          sum + Number(a.dAmount || 0) * Number(a.nQuantity || 1),
+        0,
+      )
+    : supplierLinks.reduce((sum, link) => {
+        const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
+        return opts.reduce((s, opt) => {
+          const p = opt?.purchase_option;
+          return s + Number(p?.nQuantity || 0) * Number(p?.dUnitPrice || 0);
+        }, sum);
+      }, 0);
+  const ewt = isAssigneeType
+    ? (v.voucher_assignees ?? []).reduce(
+        (sum, a) => sum + (Number(a.dEWT) || 0),
+        0,
+      )
+    : supplierLinks.reduce((sum, link) => {
+        const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
+        return sum + totalEWT(opts);
+      }, 0);
+  const freight = supplierLinks.reduce(
+    (sum, link) => sum + Number(link.purchase_order?.dFreight || 0),
+    0,
+  );
+  return { amount, ewt, freight };
+};
+
 export default function useVoucher() {
   const navigate = useNavigate();
+  const location = useLocation();
   // Seeded from cache — instant render on revisit, silent refresh follows.
   const user = useMemo(() => getItem("user", {}), []);
   const currentUserId = user?.nUserId;
@@ -31,8 +77,34 @@ export default function useVoucher() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
 
-  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  const [voucherModalOpen, setVoucherModalOpen] = useState(
+    () => location.state?.openCreateVoucher === true,
+  );
+  const [createVoucherCompanyId, setCreateVoucherCompanyId] = useState(
+    () => location.state?.companyId ?? "",
+  );
+  const [createVoucherParticular, setCreateVoucherParticular] = useState(
+    () => location.state?.particular ?? "",
+  );
+  const [createVoucherAmount, setCreateVoucherAmount] = useState(
+    () => location.state?.amount ?? "",
+  );
+  const [createVoucherUOM, setCreateVoucherUOM] = useState(
+    () => location.state?.uom ?? "",
+  );
+  const [createVoucherDirectCostId, setCreateVoucherDirectCostId] = useState(
+    () => location.state?.directCostId ?? null,
+  );
   const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    if (location.state?.openCreateVoucher !== true) return;
+
+    // Consume the navigation request so a normal revisit to /voucher does not
+    // reopen the create modal. Keep the company ID in component state for the
+    // modal; it must survive this URL-state cleanup.
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, location.state, navigate]);
   const [rowsPerPage, setRowsPerPage] = useState(50);
   const [optionStatuses, setOptionStatuses] = useState(() =>
     getItem(optionStatusesKey, {}),
@@ -122,7 +194,7 @@ export default function useVoucher() {
   const fetchOptionStatuses = useCallback(async (voucherList) => {
     const ids = (voucherList || [])
       .flatMap((v) => v.voucher_suppliers ?? [])
-      .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? [])
+      .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? vs.purchase_order?.purchaseOrderOptions ?? [])
       .map((o) => o.purchase_option?.nPurchaseItemId)
       .filter(Boolean);
 
@@ -152,7 +224,7 @@ export default function useVoucher() {
       ...new Set(
         (vouchers || [])
           .flatMap((v) => v.voucher_suppliers ?? [])
-          .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? [])
+          .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? vs.purchase_order?.purchaseOrderOptions ?? [])
           .map((o) => o.purchase_option?.nPurchaseItemId)
           .filter(Boolean)
           .map(String),
@@ -323,16 +395,62 @@ export default function useVoucher() {
     if (!q) return result;
 
     return result.filter((v) => {
-      const poNos = (v.voucher_suppliers || [])
+      const isAssigneeType =
+        String(v.cType) === String(voucherAssigneeTypeKey);
+      const firstAssignee = v.voucher_assignees?.[0];
+      const supplierLinks = v.voucher_suppliers ?? [];
+      // The same display values tableRows/VoucherView render in the list.
+      const displayName = isAssigneeType
+        ? (firstAssignee?.assignee?.strAssigneeNickName ?? "")
+        : (v.supplier?.strSupplierNickName ?? "");
+      const displayTIN = isAssigneeType
+        ? (firstAssignee?.assignee?.strTIN ?? "")
+        : (v.supplier?.strTIN ?? "");
+      const displayAddress = isAssigneeType
+        ? (firstAssignee?.assignee?.strAddress ?? "")
+        : (v.supplier?.strAddress ?? "");
+      const voucherTypeLabel = isAssigneeType
+        ? (v.direct_costs ?? v.directCosts ?? []).length > 0
+          ? "Assignee - Direct Cost"
+          : "Assignee"
+        : "Supplier";
+      const aoNickname = v.nAssignedUserId
+        ? aoNicknameMap[v.nAssignedUserId] || ""
+        : "";
+      const jevTitle = String(v.jev?.strTitle ?? "").trim();
+      const { amount, ewt, freight } = computeVoucherAmounts(v, isAssigneeType);
+      const poNos = supplierLinks
         .map((s) => s.purchase_order?.strPurchaseOrderNo ?? "")
-        .join(" ")
-        .toLowerCase();
-      return (
-        v.strNumber?.toLowerCase().includes(q) ||
-        v.supplier?.strSupplierNickName?.toLowerCase().includes(q) ||
-        v.assignee?.strNickName?.toLowerCase().includes(q) ||
-        poNos.includes(q)
-      );
+        .join(" ");
+
+      // Voucher · Amount · Address/TIN · Created — every rendered cell value
+      return [
+        v.strNumber, // Voucher (number)
+        jevTitle, // Voucher (title)
+        displayName, // Voucher (payee name)
+        voucherTypeLabel, // Voucher (type badge)
+        // Supplier rows badge "SUPPLIER - <AO>"; assignee rows use the label above.
+        !isAssigneeType
+          ? `SUPPLIER${aoNickname ? ` - ${aoNickname.toUpperCase()}` : ""}`
+          : null,
+        aoNickname, // AO name inside the supplier badge
+        String(v.cStatus) === String(voucherClosedKey)
+          ? JEV_STAGE_LABELS[v.strJevStage]
+          : null, // Voucher (next JEV step, Closed only)
+        fmtPHP(amount), // Amount (gross)
+        ewt > 0 ? `EWT: ${fmtPHP(ewt)}` : null, // Amount (EWT line)
+        freight > 0 ? `Freight: ${fmtPHP(freight)}` : null, // Amount (Freight line)
+        displayAddress, // Address/TIN
+        displayTIN, // Address/TIN
+        v.strCreatedBy && v.strCreatedBy !== "—" ? v.strCreatedBy : null, // Created (by)
+        v.dtCreated ? fmtDateTime(v.dtCreated) : null, // Created (at)
+        v.dtCreated, // Created (raw timestamp)
+        v.supplier?.strSupplierNickName, // existing raw-name matches
+        v.assignee?.strNickName, // existing raw-name matches
+        poNos, // existing PO-number matches
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
     });
   }, [
     vouchers,
@@ -340,6 +458,8 @@ export default function useVoucher() {
     search,
     typeFilter,
     voucherAssigneeTypeKey,
+    voucherClosedKey,
+    aoNicknameMap,
     isAOTL,
     isManagement,
     isFinanceOfficer,
@@ -352,6 +472,9 @@ export default function useVoucher() {
         const isAssigneeType =
           String(v.cType) === String(voucherAssigneeTypeKey);
         const firstAssignee = v.voucher_assignees?.[0];
+        const isDirectCostVoucher =
+          isAssigneeType &&
+          (v.direct_costs ?? v.directCosts ?? []).length > 0;
 
         // ✅ Empty strings (not "—") so the table can detect missing values
         //    and render the shared fallback placeholders
@@ -368,7 +491,11 @@ export default function useVoucher() {
           : (v.supplier?.strAddress ?? "");
 
         const supplierLinks = v.voucher_suppliers ?? [];
-        const voucherTypeLabel = isAssigneeType ? "Assignee" : "Supplier";
+        const voucherTypeLabel = isAssigneeType
+          ? isDirectCostVoucher
+            ? "Assignee - Direct Cost"
+            : "Assignee"
+          : "Supplier";
         // The AO (account officer) of the linked PO's transaction — used by
         // the AO column in the voucher list.
         const aoNickname = v.nAssignedUserId
@@ -382,7 +509,7 @@ export default function useVoucher() {
         const isReceived = isAssigneeType
           ? false
           : supplierLinks.some((link) =>
-              (link.purchase_order?.purchase_order_options ?? []).some(
+              (link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? []).some(
                 (opt) => {
                   const id = opt?.purchase_option?.nPurchaseItemId;
                   return id ? arrivedItemIds.has(String(id)) : false;
@@ -400,7 +527,7 @@ export default function useVoucher() {
               0,
             )
           : supplierLinks.reduce((sum, link) => {
-              const opts = link.purchase_order?.purchase_order_options ?? [];
+              const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
               return opts.reduce((s, opt) => {
                 const p = opt?.purchase_option;
                 return s + Number(p?.nQuantity || 0) * Number(p?.dUnitPrice || 0);
@@ -415,7 +542,7 @@ export default function useVoucher() {
               0,
             )
           : supplierLinks.reduce((sum, link) => {
-              const opts = link.purchase_order?.purchase_order_options ?? [];
+              const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
               return sum + totalEWT(opts);
             }, 0);
         // The freight rides on the POs themselves — assignee vouchers carry
@@ -431,7 +558,7 @@ export default function useVoucher() {
           isPaid = String(v.cStatus) === String(voucherPaidKey);
         } else {
           const linkedOptionIds = supplierLinks
-            .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? [])
+            .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? vs.purchase_order?.purchaseOrderOptions ?? [])
             .map((o) => o.purchase_option?.nPurchaseItemId)
             .filter(Boolean);
 
@@ -475,10 +602,13 @@ export default function useVoucher() {
                 ? "items already received or delivered"
                 : "needs a finalized JEV";
 
+        const jevTitle = String(v.jev?.strTitle ?? "").trim();
+
         return {
           _raw: v,
           id: v.nVoucherId,
           strNumber: v.strNumber ?? "",
+          jevTitle,
           displayName,
           displayTIN,
           displayAddress,
@@ -492,6 +622,7 @@ export default function useVoucher() {
             v.strCreatedBy && v.strCreatedBy !== "—" ? v.strCreatedBy : "",
           poCount: supplierLinks.length,
           isAssigneeType,
+          isDirectCostVoucher,
           voucherTypeLabel,
           isPaid,
           isReceived,
@@ -657,6 +788,16 @@ export default function useVoucher() {
     handleTypeFilterChange,
     fetchVouchers,
     setVoucherModalOpen,
+    createVoucherCompanyId,
+    setCreateVoucherCompanyId,
+    createVoucherParticular,
+    setCreateVoucherParticular,
+    createVoucherAmount,
+    setCreateVoucherAmount,
+    createVoucherUOM,
+    setCreateVoucherUOM,
+    createVoucherDirectCostId,
+    setCreateVoucherDirectCostId,
     paymentTerms,
     confirmAction,
     setConfirmAction,

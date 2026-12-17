@@ -42,6 +42,7 @@ const pageLoaders = {
   "/assignee": () => import("../pages/shared/assignee"),
   "/inventory": () => import("../pages/shared/inventory"),
   "/journal-account": () => import("../pages/shared/journal-accounts"),
+  "/reports": () => import("../pages/shared/reports"),
   "/journal-entry-voucher": () => import("../pages/shared/journal-entry-voucher"),
   "/jev-update": () =>
     import("../pages/shared/journal-entry-voucher/sub-pages/jev-update"),
@@ -62,6 +63,8 @@ const pageLoaders = {
     import("../pages/shared/voucher/sub-pages/preview-voucher"),
   "/preview-cheque": () =>
     import("../pages/shared/voucher/sub-pages/preview-cheque"),
+  "/preview-2307": () =>
+    import("../pages/shared/voucher/sub-pages/preview-2307"),
   "/preview-dr": () => import("../pages/shared/purchase/sub-pages/preview-dr"),
   "/preview-si": () => import("../pages/shared/purchase/sub-pages/preview-si"),
 

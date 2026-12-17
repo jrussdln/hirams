@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import CompanyAPI from "../../../api/endpoints/company.api";
 import useKeysLabels from "../../../hooks/useKeysLabels";
 import { getItem, setItem, hasItem } from "../../../utils/storage/localStorage";
@@ -7,6 +7,22 @@ import { getItem, setItem, hasItem } from "../../../utils/storage/localStorage";
 // same filtered view renders instantly.
 const companiesCacheKey = (search) =>
   `companies_cache_${(search || "").trim().toLowerCase()}`;
+
+// Mirrors the "still linked" counts shown in the Name column.
+function companyLinkParts(company) {
+  const transactionCount = Number(company.transactionsCount ?? 0);
+  const voucherCount = Number(company.vouchersCount ?? 0);
+  const parts = [];
+  if (transactionCount > 0) {
+    parts.push(
+      `${transactionCount} transaction${transactionCount === 1 ? "" : "s"}`,
+    );
+  }
+  if (voucherCount > 0) {
+    parts.push(`${voucherCount} voucher${voucherCount === 1 ? "" : "s"}`);
+  }
+  return parts;
+}
 
 export default function useCompany() {
   const [search, setSearch] = useState("");
@@ -118,7 +134,33 @@ export default function useCompany() {
     };
   }, []);
 
-  const filteredCompanies = companies;
+  // Server search narrows the fetch; the client filter matches every value
+  // actually rendered in the table columns.
+  const filteredCompanies = useMemo(() => {
+    if (!search) return companies;
+
+    const q = search.toLowerCase().trim();
+    return companies.filter((company) => {
+      const linkParts = companyLinkParts(company);
+
+      // Name · Address/TIN · Contact · TAX — all rendered cell values
+      return [
+        company.name, // Name (primary)
+        company.nickname, // Name (secondary)
+        ...linkParts, // Name (linked transactions/vouchers)
+        linkParts.join(" · "),
+        company.address, // Address/TIN (primary)
+        company.tin, // Address/TIN (secondary)
+        company.tin && `TIN: ${company.tin}`, // Address/TIN (rendered label)
+        company.phone, // Contact
+        company.email, // Contact
+        company.vat, // TAX (VAT label)
+        company.ewt, // TAX (EWT label)
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
+    });
+  }, [companies, search]);
 
   const handleAddClick = useCallback(() => {
     setSelectedCompany(null);

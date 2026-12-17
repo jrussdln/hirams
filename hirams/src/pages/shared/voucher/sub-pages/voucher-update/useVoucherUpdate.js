@@ -211,6 +211,11 @@ export default function useVoucherUpdate() {
   const isAssigneeType =
     voucher?.voucher_assignees?.length > 0 &&
     !voucher?.voucher_suppliers?.length;
+  const directCostLinks = voucher?.direct_costs ?? voucher?.directCosts ?? [];
+  const isDirectCostVoucher = isAssigneeType && directCostLinks.length > 0;
+  const directCostTransactionCode =
+    directCostLinks.find((cost) => cost?.transaction?.strCode)?.transaction
+      ?.strCode ?? "";
 
   const assigneeLinks = voucher?.voucher_assignees || [];
   const supplierLinks = voucher?.voucher_suppliers || [];
@@ -229,7 +234,7 @@ export default function useVoucherUpdate() {
   const ewtOptions = useMemo(() => {
     const out = [];
     supplierLinks.forEach((link) => {
-      (link.purchase_order?.purchase_order_options ?? [])
+      (link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [])
         .forEach((opt) => {
           // The EWT calculation helper reads `purchase_option`
           out.push(opt);
@@ -257,7 +262,7 @@ export default function useVoucherUpdate() {
         0,
       )
     : supplierLinks.reduce((sum, link) => {
-        const opts = link.purchase_order?.purchase_order_options ?? [];
+        const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
         return opts.reduce((s, opt) => {
           const p = opt.purchase_option;
           return s + (p?.nQuantity || 0) * (p?.dUnitPrice || 0);
@@ -424,7 +429,7 @@ export default function useVoucherUpdate() {
     if (!voucher || isAssigneeType || !pendingReceiptKey) return;
 
     const ids = (voucher.voucher_suppliers ?? [])
-      .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? [])
+      .flatMap((vs) => vs.purchase_order?.purchase_order_options ?? vs.purchase_order?.purchaseOrderOptions ?? [])
       .map((o) => o.purchase_option?.nPurchaseItemId)
       .filter(Boolean);
 
@@ -469,7 +474,7 @@ export default function useVoucherUpdate() {
   // Supplier-type: same lookup chain as the PO preview.
   // Assignee-type: no PO chain exists, so fall back to the voucher's own company.
   const firstPOOption =
-    supplierLinks?.[0]?.purchase_order?.purchase_order_options?.[0];
+    supplierLinks?.[0]?.purchase_order?.purchase_order_options?.[0] ?? supplierLinks?.[0]?.purchase_order?.purchaseOrderOptions?.[0];
   const company = isAssigneeType
     ? (voucher?.company ?? null)
     : (firstPOOption?.purchase_option?.transaction_item?.transaction?.company ??
@@ -490,7 +495,7 @@ export default function useVoucherUpdate() {
   // already gone out. This mirrors the API's own guard exactly.
   const linkedItemIds = useMemo(() => {
     const ids = (voucher?.voucher_suppliers ?? []).flatMap((link) =>
-      (link.purchase_order?.purchase_order_options ?? [])
+      (link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [])
         .map((opt) => opt.purchase_option?.nPurchaseItemId)
         .filter(Boolean)
         .map(String),
@@ -754,10 +759,11 @@ export default function useVoucherUpdate() {
           amount: Number(a.dAmount || 0) * Number(a.nQuantity || 1),
           strUOM: a.strUOM || "",
           ewt: Number(a.dEWT || 0),
+          subline: directCostTransactionCode,
         }))
       : supplierLinks.map((vs) => {
           const po = vs.purchase_order;
-          const opts = po?.purchase_order_options ?? [];
+          const opts = po?.purchase_order_options ?? po?.purchaseOrderOptions ?? [];
           // The transaction(s) this PO charges — through each option's
           // purchase_option · transaction_item · transaction chain. A PO
           // is a single deal, but options can come from more than one
@@ -843,6 +849,41 @@ export default function useVoucherUpdate() {
       await showSwal("ERROR", {}, { entity: "Voucher" });
     }
   };
+  // ── 2307 — BIR Form 2307 preview for a supplier-type voucher ──────────
+  // Opens the same print preview the Freight / EWT modal opens, but hands it
+  // every PO line on the voucher (a voucher may hold more than one PO) plus
+  // the voucher's own derived EWT so the certificate's totals match it.
+  const handlePreview2307 = () => {
+    // All the voucher's PO lines, not just the first PO: one payee (the
+    // supplier) can be paid across several POs on the same voucher.
+    const options = isAssigneeType
+      ? []
+      : supplierLinks.flatMap(
+          (link) => link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [],
+        );
+    const po = supplierLinks[0]?.purchase_order ?? null;
+    const firstOption = options[0]?.purchase_option;
+
+    navigate("/preview-2307", {
+      state: {
+        isAssigneeType,
+        assigneeLinks,
+        po,
+        options,
+        // No unsaved edits here — the EWT shown on the voucher is the
+        // derived figure, so let the preview derive each line's tax too.
+        ewtValues: {},
+        ewtTypes: {},
+        supplier: voucher?.supplier ?? firstOption?.supplier ?? null,
+        company,
+        voucherCreatedDate: voucher?.dtCreated ?? null,
+        // The voucher's own EWT (not the per-line re-derivation) is the tax
+        // withheld figure the certificate must carry.
+        voucherEwt: ewtAmount,
+      },
+    });
+  };
+
   const handlePreviewCheque = async () => {
     try {
       // Withheld tax never reaches the payee, so both voucher types are
@@ -1051,6 +1092,8 @@ export default function useVoucherUpdate() {
   return {
     voucher,
     company, // ← add this
+    isDirectCostVoucher,
+    directCostTransactionCode,
     loading: loading || mappingLoading,
     voucherId,
     voucherAssigneeTypeKey,
@@ -1120,6 +1163,7 @@ export default function useVoucherUpdate() {
     handleConfirmAction,
     runAction,
     handlePreviewVoucher,
+    handlePreview2307,
     handlePreviewCheque,
     fetchVoucher,
     jev_types,

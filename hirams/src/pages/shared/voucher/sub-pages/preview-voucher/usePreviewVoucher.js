@@ -66,7 +66,7 @@ export default function usePreviewVoucher() {
           unitPrice: Number(
             p.unitAmount ?? (p.amount ?? 0) / Number(p.quantity || 1),
           ),
-          subline: "",
+          subline: p.subline || "",
         }
       : {
           particular: p.particular ?? "—",

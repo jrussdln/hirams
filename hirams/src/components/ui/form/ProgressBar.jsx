@@ -1,129 +1,73 @@
-import React, { useMemo } from "react";
-import { Box, Typography, useTheme } from "@mui/material";
-import getThemeColors from "../../../utils/style/getThemeColors";
-
-// ── Theme map — only tokens this component actually uses ──────────────────
-const useColors = (c) => ({
-  shadowStrong: c.shadow.strong,
-  shineStripe: c.slate.shineStripe,
-  progressTrack: c.slate.mutedBg,
-  green: {
-    bgSoft: c.green.bgSoft,
-    paid: c.green.paid,
-  },
-  blue: {
-    bgSoft: c.blue.bgSoft,
-    textStrong: c.blue.textStrong,
-  },
-  gray: {
-    textOnFill: c.gray.textOnFill,
-  },
-});
+import React from "react";
 
 /**
- * ProgressBar
- *
- * Animated horizontal progress bar with a centered percentage label.
- * Turns green + shows a "paid" tint once `value >= doneThreshold`.
- *
- * Props:
- *  - value: number (0-100)
- *  - doneThreshold: number, defaults to 100 — value at/above this is treated as "done"
- *  - height: number, bar height in px, defaults to 18
- *  - showLabel: boolean, whether to render the "%" label, defaults to true
- *  - sx: additional sx applied to the outer wrapper
+ * Neon ProgressBar: the color gets brighter toward the right end.
+ * - 0 - 30%: orange
+ * - 31 - 99%: cyan
+ * - 100%: green
  */
-function ProgressBar({
-  value = 0,
-  doneThreshold = 100,
-  height = 18,
-  showLabel = true,
-  tone, // "blue" | "green" — forces the bar's color regardless of progress; omit for auto (blue while in progress, green once done)
-  sx = {},
-}) {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
-  const base = useMemo(() => getThemeColors(isDark), [isDark]);
-  const colors = useMemo(() => useColors(base), [base]);
+const THEMES = {
+  orange: { dark: "#7c3a06", main: "#ea6a0a", bright: "#ff7a00", glow: "255, 122, 0" },
+  cyan: { dark: "#065f68", main: "#0ab6c4", bright: "#14fbff", glow: "20, 240, 255" },
+  green: { dark: "#065a0c", main: "#0cc01a", bright: "#12ff24", glow: "18, 255, 36" },
+};
 
+function ProgressBar({ value = 0, showLabel = true, sx = {} }) {
   const safeValue = Math.max(0, Math.min(100, Number(value) || 0));
-  const done = safeValue >= doneThreshold;
-  const isGreen = tone ? tone === "green" : done;
+  const { dark, main, bright, glow } =
+    safeValue <= 30 ? THEMES.orange : safeValue < 100 ? THEMES.cyan : THEMES.green;
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        width: "100%",
-        px: 1,
-        ...sx,
-      }}
-    >
-      <Box
-        sx={{
-          flex: 1,
-          height,
-          background: colors.progressTrack,
-          borderRadius: "99px",
-          overflow: "hidden",
-          position: "relative",
-        }}
+    // The vertical padding leaves room for the glow.
+    <div style={{ width: "100%", paddingTop: 10, paddingBottom: 10, ...sx }} className="px-3">
+      <div
+        className="relative w-full"
+        style={{ height: 18, background: "#f3f4f6", border: "1px solid #d1d5db", borderRadius: 9999 }}
+        role="progressbar"
+        aria-valuenow={safeValue}
+        aria-valuemin="0"
+        aria-valuemax="100"
       >
-        <style>{`@keyframes progressBarSlide { from { background-position: 0 0; } to { background-position: 20px 0; } }`}</style>
-        <Box
-          sx={{
-            width: `${safeValue}%`,
-            height: "100%",
-            borderRadius: "99px",
-            position: "relative",
-            overflow: "hidden",
-            background: isGreen
-              ? `linear-gradient(90deg,${colors.green.bgSoft},${colors.green.paid})`
-              : `linear-gradient(90deg,${colors.blue.bgSoft},${colors.blue.textStrong})`,
-            "&::after": {
-              content: '""',
-              position: "absolute",
-              inset: 0,
-              background: `repeating-linear-gradient(45deg,transparent,transparent 4px,${colors.shineStripe} 4px,${colors.shineStripe} 8px)`,
-              backgroundSize: "20px 20px",
-              animation: "progressBarSlide 0.6s linear infinite",
-            },
-            transition: "width 0.4s ease",
-          }}
-        />
-        {showLabel && (
-          <Box
-            sx={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              pointerEvents: "none",
+        {safeValue > 0 && (
+          <div
+            className="absolute left-0 top-0 bottom-0 transition-all duration-500"
+            style={{
+              width: `${safeValue}%`,
+              background: `linear-gradient(90deg, ${dark} 0%, ${main} 60%, ${bright} 100%)`,
+              boxShadow: `0 0 6px rgba(${glow}, 0.5)`,
+              borderRadius: 9999,
             }}
           >
-            <Typography
-              sx={{
-                fontSize: "0.6rem",
-                fontWeight: 700,
-                color:
-                  safeValue > 45
-                    ? colors.gray.textOnFill
-                    : isGreen
-                      ? colors.green.paid
-                      : colors.blue.textStrong,
-                lineHeight: 1,
-                textShadow: safeValue > 45 ? `0 1px 2px ${colors.shadowStrong}` : "none",
-                transition: "color 0.3s",
+            {/* Intense bloom on the right end */}
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                right: -6,
+                top: -4,
+                bottom: -4,
+                width: 32,
+                background: `radial-gradient(ellipse at center, rgba(${glow}, 0.95) 0%, rgba(${glow}, 0.45) 35%, transparent 70%)`,
+                filter: "blur(2px)",
+                borderRadius: 9999,
               }}
-            >
-              {safeValue}%
-            </Typography>
-          </Box>
+            />
+          </div>
         )}
-      </Box>
-    </Box>
+
+        {showLabel && (
+          <div
+            className="absolute inset-0 flex items-center justify-center text-[0.65rem] font-bold pointer-events-none z-10"
+            style={
+              safeValue > 55
+                ? { color: "#fff", textShadow: "0 1px 2px rgba(0,0,0,0.9)" }
+                : { color: "#1f2937", textShadow: "0 0 3px #fff" }
+            }
+          >
+            {safeValue}%
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

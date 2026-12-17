@@ -17,6 +17,17 @@ import JEVUpdatePanel from "../journal-entry-voucher/components/JEVUpdatePanel.j
 import JEVConfirmationModal from "../journal-entry-voucher/modal/JEVConfirmationModal.jsx";
 import useJEVUpdate from "../journal-entry-voucher/sub-pages/jev-update/useJEVUpdate.js";
 
+// The ledger's header "Overall Export" window — the same current-calendar-
+// year rule the chart's Generate Report uses (all companies).
+const currentYearRange = () => {
+  const year = new Date().getFullYear();
+  return {
+    from: `${year}-01-01`,
+    to: `${year}-12-31`,
+    companyIds: ["all"],
+  };
+};
+
 /* ─── View ──────────────────────────────────────────────────────────── */
 // Page chrome only: holds the title and footer, and swaps the body between
 // THREE panels — the chart (JournalAccountPanel), the account's Ledger,
@@ -184,6 +195,11 @@ export default function JournalAccountsView({
   // screen does, and this map is the fallback the panel's own filter uses
   // when the nested JEV payload can't name a company.
   const [exportCompanyIdByJevId, setExportCompanyIdByJevId] = useState({});
+  // Two export windows, chosen by the button that fired onExport:
+  //   • header "Overall Export" → this calendar year (like the chart report)
+  //   • per-account row icon    → the ledger's chosen date filter
+  // Snapshot it with the company map before the confirm modal opens.
+  const [exportDateRange, setExportDateRange] = useState(null);
 
   const handleExportLedger = useCallback(async () => {
     if (!reportTarget) return;
@@ -194,7 +210,7 @@ export default function JournalAccountsView({
           allAccounts: journalAccounts,
           jevEntries,
           jevActiveKey,
-          dateRange: reportDateRange,
+          dateRange: exportDateRange ?? reportDateRange,
           companyIdByJevId: exportCompanyIdByJevId,
         }),
       );
@@ -210,6 +226,7 @@ export default function JournalAccountsView({
     jevEntries,
     jevActiveKey,
     exportCompanyIdByJevId,
+    exportDateRange,
   ]);
 
   const footerRActions = (() => {
@@ -418,11 +435,16 @@ export default function JournalAccountsView({
           jevPendingClearanceKey={jevPendingClearanceKey}
           dateRange={reportDateRange}
           onEditRange={editRange}
-          onExport={(companyIdByJevId) => {
-            // Snapshot the panel's company-id map for the export BEFORE the
-            // confirm modal opens; the export then filters exactly like the
-            // ledger on screen.
+          onExport={(companyIdByJevId, panelDateRange, scope) => {
+            // Overall Export is the year-to-date one (same rule as the
+            // chart's report); the row icon follows this ledger's own date
+            // filter. Snapshot both BEFORE the confirm modal opens.
             setExportCompanyIdByJevId(companyIdByJevId ?? {});
+            setExportDateRange(
+              scope === "overall"
+                ? currentYearRange()
+                : panelDateRange ?? reportDateRange,
+            );
             setExportConfirmOpen(true);
           }}
           isManagement={isManagement}

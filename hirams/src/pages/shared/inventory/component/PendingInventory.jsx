@@ -13,9 +13,10 @@ import BaseButton from "../../../../components/ui/form/BaseButton";
 import FormControlFilter from "../../../../components/ui/form/FormControlFilter";
 import JevViewPanel from "../../journal-entry-voucher/components/JEVViewPanel.jsx";
 import ItemsTable from "./ItemsTable.jsx";
-import { groupAddOns, itemTotal, rowTransactionId } from "../itemRows.js";
+import { groupAddOns, itemTotal, rowTransactionId, rowTransactionCode } from "../itemRows.js";
 import useSellingPrices from "../useSellingPrices.js";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
+import { fmtPHP } from "../../../../utils/formatters/formatter.js";
 
 // ─────────────────────────────────────────────────────────────────────
 // LOCAL COLOR MAP — pulls ONLY tokens THIS component actually uses
@@ -247,12 +248,14 @@ export default function PendingInventory({
           txnId,
           txnCode: r.strTransactionCode || r._raw?.strTransactionCode || rowTransactionCode(r._raw),
           aoNicks: new Set(),
+          jevIds: new Set(),
           scope,
           total: 0,
         };
         if (r.strAONickName && r.strAONickName !== "—") {
           entry.aoNicks.add(r.strAONickName);
         }
+        if (r.nJEVId != null) entry.jevIds.add(r.nJEVId);
         entry.total += qty * unitPrice;
         byKey.set(key, entry);
       });
@@ -261,6 +264,13 @@ export default function PendingInventory({
         .map((entry) => ({
           ...entry,
           aoNick: [...entry.aoNicks].join(", "),
+          // The title printed under the nickname — kept on the group row so
+          // search can match it without re-deriving the group's JEV ids.
+          jevTitle:
+            [...entry.jevIds]
+              .map((id) => jevTitles[id])
+              .filter(Boolean)
+              .join(", ") || "—",
         }))
         .sort(
           (a, b) =>
@@ -273,7 +283,30 @@ export default function PendingInventory({
     });
 
     return rows;
-  }, [directionFilter, tableRows]);
+  }, [directionFilter, tableRows, jevTitles]);
+
+  // Search across every value visible in the group table — counterparty,
+  // company badge, JEV title, transaction / AO line and the formatted total.
+  // This runs at GROUP level (not on the raw items in useInventory) because
+  // the title and the total only exist once the batches are grouped.
+  const filteredGroupRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return groupRows;
+    return groupRows.filter((row) =>
+      [
+        row.name, // Supplier / Client
+        row.company, // company badge
+        row.jevTitle, // JEV title under the nickname
+        row.txnCode, // transaction code
+        row.aoNick, // AO nickname
+        row.aoNick && `AO: ${row.aoNick}`, // "AO: <nick>" line
+        row.total, // Total Unit Price (raw)
+        fmtPHP(row.total), // Total Unit Price (rendered)
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q)),
+    );
+  }, [groupRows, search]);
 
   const groupColumns = useMemo(() => {
     const nicknameLabel =
@@ -688,7 +721,7 @@ export default function PendingInventory({
       <section style={cardStyle}>
         <CustomTable
           columns={groupColumns}
-          rows={groupRows}
+          rows={filteredGroupRows}
           page={page}
           loading={itemsLoading}
           rowsPerPage={rowsPerPage}

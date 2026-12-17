@@ -254,6 +254,11 @@ const StatCard = ({ icon, label, value, sub, variant = "default" }) => {
 };
 
 /* ─── USP Cell ───────────────────────────────────────────────── */
+// Money is compared at cent precision: txABCBalance / qty can produce
+// 3108.7999999999997 while the field holds 3108.8 — a raw ">" would flag
+// an equal price as above the max.
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
 const UspCell = React.memo(function UspCell({
   item,
   isPricingSetting,
@@ -273,6 +278,10 @@ const UspCell = React.memo(function UspCell({
   const base = useMemo(() => getThemeColors(isDark), [isDark]);
   const colors = useMemo(() => useColors(base), [base]);
   const itemId = item.id;
+  // While focused, show the plain digits the user is typing — no forced
+  // ".00" and no thousands separators (both fight the caret). The friendly
+  // format returns on blur, after the value is saved to 2 decimals.
+  const [isFocused, setIsFocused] = useState(false);
   const isLocked = !!lockedPricings[itemId];
   const rawValue = unitSellingPrices[itemId];
   const unitSellingPrice = getUSP(item);
@@ -287,7 +296,7 @@ const UspCell = React.memo(function UspCell({
     usesTxABC && qty > 0 ? txABCBalance / qty : dSuggestivePrice;
   const fieldIsAboveMax =
     maxUPforField > 0 &&
-    unitSellingPrice > maxUPforField &&
+    round2(unitSellingPrice) > round2(maxUPforField) &&
     rawValue !== undefined &&
     rawValue !== "";
   const itemIsDirty = isItemDirty(itemId, unitSellingPrices, savedPrices);
@@ -300,13 +309,20 @@ const UspCell = React.memo(function UspCell({
           maximumFractionDigits: 2,
         })
       : "0.00";
-  const displayValue =
-    rawValue !== undefined && rawValue !== ""
-      ? (() => {
-          const s = String(rawValue).split(".");
-          return `${Number(s[0] || 0).toLocaleString("en-PH")}${s[1] ? `.${s[1].padEnd(2, "0")}` : ""}`;
-        })()
-      : "";
+  const displayValue = (() => {
+    if (rawValue === undefined || rawValue === "") return "";
+    const text = String(rawValue);
+    if (isFocused) {
+      // 720.00 → 720, 720.50 → 720.5 while editing; a zero decimal is
+      // only added back after the field loses focus / the edit is saved.
+      if (!text.includes(".")) return text;
+      const [whole, frac] = text.split(".");
+      const trimmed = frac.replace(/0+$/, "");
+      return trimmed ? `${whole}.${trimmed}` : whole;
+    }
+    const s = text.split(".");
+    return `${Number(s[0] || 0).toLocaleString("en-PH")}${s[1] ? `.${s[1].padEnd(2, "0")}` : ""}`;
+  })();
 
   // border chain
   const borderColor = isLocked
@@ -362,6 +378,7 @@ const UspCell = React.memo(function UspCell({
           error={fieldIsAboveMax}
           // ✅ FIXED: was always disabled; now matches lock + permission logic
           disabled={isLocked || (!isManagement && !isPricingSetting)}
+          onFocus={() => setIsFocused(true)}
           onChange={(e) => {
             const raw = e.target.value.replace(/[^0-9.]/g, "");
             if (usesTxABC && raw !== "" && !isNaN(Number(raw))) {
@@ -373,6 +390,7 @@ const UspCell = React.memo(function UspCell({
             handleChange(itemId, raw);
           }}
           onBlur={(e) => {
+            setIsFocused(false);
             const raw = e.target.value.replace(/,/g, "");
             if (raw === "" || isNaN(Number(raw))) return;
             let val = parseFloat(raw);

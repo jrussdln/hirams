@@ -15,6 +15,7 @@ import DirectCostOptionAPI from "../../../../api/endpoints/direct-cost-option.ap
 import ExportAPI from "../../../../api/endpoints/export.api.js";
 import ExportSpinnerContent from "../../../../components/ui/content/ExportSpinnerContent.jsx";
 import getThemeColors from "../../../../utils/style/getThemeColors.js";
+import useMapping from "../../../../hooks/useMapping.js";
 import { totalEWT } from "../../../../utils/helpers/calculateEWT.js";
 import {
   calculateItemTax,
@@ -495,6 +496,17 @@ function CostBreakdownModal({
 }) {
   const theme = useTheme();
   const navigate = useNavigate();
+  const { directCostStatus } = useMapping();
+  // Direct costs carry a status letter (A = Active, P = Pending) from
+  // config/mappings.php. Only management-approved (Active) costs belong in a
+  // cost breakdown — pending ones are not committed yet.
+  const activeDirectCostKey = useMemo(
+    () =>
+      Object.entries(directCostStatus || {}).find(
+        ([, label]) => String(label).trim().toLowerCase() === "active",
+      )?.[0] ?? "A",
+    [directCostStatus],
+  );
   // The CURRENTLY highlighted transaction stage — forwarded to the preview so
   // the Transactions sidebar highlights the same item there. The pricing
   // stage the page was opened at is NOT always the same as the transaction's
@@ -547,7 +559,14 @@ function CostBreakdownModal({
                     ? res.items
                     : [];
         setDirectCostOptions(toArray(optionsRes));
-        setDirectCosts(toArray(costsRes));
+        // Active costs only: a pending direct cost is not yet approved and
+        // must not show up (or feed the totals) in the breakdown.
+        setDirectCosts(
+          toArray(costsRes).filter(
+            (cost) =>
+              String(cost?.cStatus ?? "").trim() === activeDirectCostKey,
+          ),
+        );
       } catch (err) {
         console.error("Error fetching direct costs:", err);
       } finally {
@@ -555,7 +574,7 @@ function CostBreakdownModal({
       }
     };
     fetchData();
-  }, [open, transaction?.nTransactionId]);
+  }, [open, transaction?.nTransactionId, activeDirectCostKey]);
   useEffect(() => {
     if (!open) {
       setDirectCosts([]);

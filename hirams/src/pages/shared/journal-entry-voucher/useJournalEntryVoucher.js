@@ -290,26 +290,40 @@ export default function useJournalEntryVoucher() {
     const q = search.trim().toLowerCase();
     if (!q) return sorted;
 
-    return sorted.filter((j) =>
-      [
-        j.strJEVNumber,
-        j.strTitle,
+    return sorted.filter((j) => {
+      const entries = j.entries ?? [];
+      const total = entries.length
+        ? computeJevAmount(entries, jevDeliveredItemsKey, j.cJEVLinkType)
+        : Number(j.dEntriesTotal) || 0;
+
+      // JEV · Amount · Created — every rendered cell value in the list
+      return [
+        j.strJEVNumber, // JEV (number)
+        j.strTitle, // JEV (title)
         // Derived for Received / Delivered, so their supplier or client
         // nickname is searchable even though no strTitle is stored.
-        j.strDisplayTitle,
+        j.strDisplayTitle, // JEV (counterparty / payee)
         j.strPayeeName,
         j.strCompanyName,
         j.strVoucherNumber,
+        jev_status?.[j.cStatus] ?? j.cStatus, // JEV (status badge)
+        fmtPHP(total), // Amount
+        j.strCreatedBy && j.strCreatedBy !== "—" ? j.strCreatedBy : null, // Created (by)
+        j.dtOccur ? fmtDateTime(j.dtOccur) : null, // Created (at)
+        j.dtOccur, // Created (raw timestamp)
       ]
-        .map((v) => String(v ?? "").toLowerCase())
-        .some((v) => v.includes(q)),
-    );
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(q));
+    });
   }, [
     jevs,
     selectedTypeCode,
     statusFilter,
+    isCollectionType,
     isPendingClearanceView,
     search,
+    jev_status,
+    jevDeliveredItemsKey,
     jevDraftKey,
     jevPendingClearanceKey,
     jevActiveKey,

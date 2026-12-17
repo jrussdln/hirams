@@ -96,6 +96,16 @@ export default function VoucherView({
   handleTypeFilterChange,
   fetchVouchers,
   setVoucherModalOpen,
+  createVoucherCompanyId,
+  setCreateVoucherCompanyId,
+  createVoucherParticular,
+  setCreateVoucherParticular,
+  createVoucherAmount,
+  setCreateVoucherAmount,
+  createVoucherUOM,
+  setCreateVoucherUOM,
+  createVoucherDirectCostId,
+  setCreateVoucherDirectCostId,
   paymentTerms,
   runMark,
 }) {
@@ -133,9 +143,10 @@ export default function VoucherView({
     {
       key: "strNumber",
       label: "Voucher",
-      xs: 1.5,
+      xs: 3,
       render: (_, row) => {
         const hasNumber = Boolean(row.strNumber?.trim());
+        const hasTitle = Boolean(row.jevTitle?.trim());
         const hasName = Boolean(row.displayName?.trim());
         // With a type filter active every row is the same type, so the
         // badge only appears on the unfiltered list — except for Supplier
@@ -145,14 +156,9 @@ export default function VoucherView({
         const typeColor = row.isAssigneeType
           ? typeBadgeColors.assignee
           : typeBadgeColors.supplier;
-        const badgeText =
-          row.isAssigneeType
-            ? row.voucherTypeLabel
-            : typeFilter === "supplier"
-              ? row.aoNickname
-                ? `(AO: ${row.aoNickname.toUpperCase()})`
-                : null
-              : `SUPPLIER${row.aoNickname ? ` - AO: ${row.aoNickname.toUpperCase()}` : ""}`;
+        const badgeText = row.isAssigneeType
+          ? row.voucherTypeLabel
+          : `SUPPLIER${row.aoNickname ? ` - ${row.aoNickname.toUpperCase()}` : ""}`;
 
         return (
           <div className="min-w-0 text-left">
@@ -175,18 +181,19 @@ export default function VoucherView({
             </div>
             <span
               className={`block truncate tracking-wide leading-tight -mt-0.5 ${
-                hasName ? "text-[0.8125rem] font-medium" : "text-xs font-light italic"
+                hasTitle ? "text-[0.8125rem] font-medium" : "text-xs font-light italic"
               }`}
             >
-              {hasName ? row.displayName : DEFAULT_FALLBACK}
+              {hasTitle ? row.jevTitle : "-"}
             </span>
-            {/* Closed vouchers are mid-workflow: say which JEV step comes
-                next. Same font color as the DV number line above. */}
-            {String(row.cStatus) === String(voucherClosedKey) && row.jevStage && (
-              <span className="block truncate text-[0.55rem] font-medium italic uppercase tracking-wide leading-tight -mt-0.5 text-gray-500 dark:text-gray-400">
-                {JEV_STAGE_LABELS[row.jevStage]}
-              </span>
-            )}
+            <span className="block truncate text-[0.625rem] font-medium uppercase tracking-wide leading-tight text-gray-500 dark:text-gray-400">
+              {hasName ? row.displayName : "-"}
+              {String(row.cStatus) === String(voucherClosedKey) && row.jevStage && (
+                <span className="text-orange-600 dark:text-orange-400 font-normal">
+                  {` - ${JEV_STAGE_LABELS[row.jevStage]}`}
+                </span>
+              )}
+            </span>
           </div>
         );
       },
@@ -303,7 +310,7 @@ export default function VoucherView({
       key: "actions",
       label: "Actions",
       align: "center",
-      xs: 1.75,
+      xs: 0.75,
       // The pay icon's enable/disable mirrors the update page's Mark as
       // Paid / Unpaid buttons exactly (gates computed in useVoucher):
       //   Mark as Paid   → Closed + finalized JEV + Finance Officer / Mgmt
@@ -326,11 +333,13 @@ export default function VoucherView({
             ) && (
               <BaseButton
                 icon={icons.edit}
-                tooltip="Edit Voucher"
+                tooltip={row.isAssigneeType ? "Edit Voucher" : "Editing is for assignee type only"}
                 size="small"
                 actionColor="edit"
+                disabled={!row.isAssigneeType}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (!row.isAssigneeType) return;
                   setEditingVoucher(row._raw);
                   setVoucherModalOpen(true);
                 }}
@@ -416,6 +425,11 @@ export default function VoucherView({
             actionColor="approve"
             onClick={() => {
               setEditingVoucher(null);
+              setCreateVoucherCompanyId("");
+              setCreateVoucherParticular("");
+              setCreateVoucherAmount("");
+              setCreateVoucherUOM("");
+              setCreateVoucherDirectCostId(null);
               setVoucherModalOpen(true);
             }}
           />
@@ -438,10 +452,12 @@ export default function VoucherView({
         onClose={() => {
           setVoucherModalOpen(false);
           setEditingVoucher(null);
+          setCreateVoucherDirectCostId(null);
         }}
         onSuccess={() => {
           setVoucherModalOpen(false);
           setEditingVoucher(null);
+          setCreateVoucherDirectCostId(null);
           fetchVouchers({ bustCache: true });
           window.dispatchEvent(new CustomEvent("voucher_data_updated"));
         }}
@@ -451,6 +467,11 @@ export default function VoucherView({
         voucherSupplierTypeKey={voucherSupplierTypeKey}
         voucherAssigneeTypeKey={voucherAssigneeTypeKey}
         paymentTerms={paymentTerms} // ← add, sourced from useKeysLabels()
+        initialCompanyId={createVoucherCompanyId}
+        initialParticular={createVoucherParticular}
+        initialAmount={createVoucherAmount}
+        initialUOM={createVoucherUOM}
+        directCostId={createVoucherDirectCostId}
         editVoucher={editingVoucher}
       />
 
