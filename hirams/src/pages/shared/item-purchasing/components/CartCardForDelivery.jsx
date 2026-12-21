@@ -293,13 +293,20 @@ export default function CartCardForDelivery({
     return null;
   })();
 
-  const total = allOptions.reduce(
+  // Freight is a charge on each PO — added to the goods, not deducted like
+  // EWT. `pos` is already de-duplicated by PO id, so it is never counted twice.
+  const poFreight = pos.reduce(
+    (s, po) => s + (Number(po?.dFreight) || 0),
+    0,
+  );
+  const subtotal = allOptions.reduce(
     (s, o) =>
       s +
       (o.purchase_option?.nQuantity || 0) *
         (o.purchase_option?.dUnitPrice || 0),
     0,
   );
+  const total = subtotal + poFreight;
   const poEwtTotal = totalEWT(allOptions);
   // Card totals for the tab being viewed — the same figures the rows carry
   // (each row is the item's options merged, so nothing is counted twice).
@@ -563,6 +570,20 @@ export default function CartCardForDelivery({
             }}
           >
             {fmtPHP(total)}
+          </Typography>
+          <Typography
+            sx={{
+              fontSize: sm ? "0.52rem" : "0.48rem",
+              fontWeight: 500,
+              fontStyle: "italic",
+              color: c.textSecondary,
+              textAlign: "right",
+              lineHeight: 1.2,
+            }}
+          >
+            {poFreight > 0
+              ? `Freight: ${fmtPHP(poFreight)}`
+              : "No Freight"}
           </Typography>
           <Typography
             sx={{

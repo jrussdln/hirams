@@ -101,10 +101,14 @@ export default function PORowPanel({
     link.purchase_order?.supplier?.strSupplierNickName ||
     "";
 
-  const poTotal = options.reduce((sum, opt) => {
+  // Freight rides on the PO and is ADDED to the goods — it is not a
+  // deduction like EWT, so this per-PO subtotal carries it too.
+  const poGoods = options.reduce((sum, opt) => {
     const p = opt.purchase_option;
     return sum + (p?.nQuantity || 0) * (p?.dUnitPrice || 0);
   }, 0);
+  const poFreight = Number(link.purchase_order?.dFreight) || 0;
+  const poTotal = poGoods + poFreight;
 
   const poQtyTotal = options.reduce(
     (sum, opt) => sum + Number(opt.purchase_option?.nQuantity || 0),
@@ -937,6 +941,18 @@ export default function PORowPanel({
                 >
                   {fmtPHP(poTotal)}
                 </PickableValue>
+                <Typography
+                  sx={{
+                    fontSize: "0.57rem",
+                    fontWeight: 500,
+                    fontStyle: "italic",
+                    color: colors.gray.textSecondary,
+                    textAlign: "right",
+                    lineHeight: 0.5,
+                  }}
+                >
+                  {poFreight > 0 ? `Freight: ${fmtPHP(poFreight)}` : "No Freight"}
+                </Typography>
                 <Typography
                   sx={{
                     fontSize: "0.57rem",

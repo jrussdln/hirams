@@ -256,18 +256,27 @@ export default function useVoucherUpdate() {
 
   const ewtLoading = false; // kept for API compatibility with the view/props
 
+  // Freight is a charge ON TOP of the goods — it is never deducted like EWT.
+  // The grand total (and every downstream figure: JEV cap, cheque amount)
+  // must carry it, otherwise the voucher can never balance to what the
+  // supplier is actually owed.
+  const supplierItemsTotal = supplierLinks.reduce((sum, link) => {
+    const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
+    return opts.reduce((s, opt) => {
+      const p = opt.purchase_option;
+      return s + (p?.nQuantity || 0) * (p?.dUnitPrice || 0);
+    }, sum);
+  }, 0);
+  const supplierFreightTotal = supplierLinks.reduce(
+    (sum, link) => sum + Number(link.purchase_order?.dFreight || 0),
+    0,
+  );
   const particularsGrandTotal = isAssigneeType
     ? assigneeLinks.reduce(
         (sum, a) => sum + Number(a.dAmount || 0) * Number(a.nQuantity || 1),
         0,
       )
-    : supplierLinks.reduce((sum, link) => {
-        const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
-        return opts.reduce((s, opt) => {
-          const p = opt.purchase_option;
-          return s + (p?.nQuantity || 0) * (p?.dUnitPrice || 0);
-        }, sum);
-      }, 0);
+    : supplierItemsTotal + supplierFreightTotal;
 
   // ── JEV entries (single source of truth — also reused for the preview nav) ──
   const [jevEntries, setJevEntries] = useState(() => {

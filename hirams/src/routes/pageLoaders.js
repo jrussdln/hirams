@@ -21,6 +21,7 @@ const pageLoaders = {
 
   // Opened from the login consent banner in its own tab — public, no login.
   "/data-privacy": () => import("../pages/utility/page/DataPrivacy.jsx"),
+  "/onboarding": () => import("../pages/utility/page/Onboarding.jsx"),
 
   // ── All roles ─────────────────────────────────────────────────────────
   "/dashboard": () => import("../pages/shared/overview/Dashboard.jsx"),

@@ -103,8 +103,8 @@ export default function POListPanel({
     navigate(`/item-purchasing-update?id=${purchaseOrderId}${stage}`);
   };
 
-  // The grand total of every linked PO — the foot of the list.
-  const grandTotal = supplierLinks.reduce((sum, link) => {
+  // The items subtotal of every linked PO.
+  const itemsSubtotal = supplierLinks.reduce((sum, link) => {
     const opts = link.purchase_order?.purchase_order_options || [];
     return (
       sum +
@@ -130,6 +130,10 @@ export default function POListPanel({
     (sum, link) => sum + Number(link.purchase_order?.dFreight || 0),
     0,
   );
+
+  // Freight is ADDED to the goods — it is not a deduction like EWT. The
+  // NET line below is grandTotal − EWT, so it benefits from the freight too.
+  const grandTotal = itemsSubtotal + freightTotal;
 
   if (supplierLinks.length === 0) {
     return (

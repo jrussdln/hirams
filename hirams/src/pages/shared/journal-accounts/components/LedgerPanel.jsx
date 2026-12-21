@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from "react";
+import React, { Fragment, useEffect, useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, Typography, useTheme } from "@mui/material";
 import {
@@ -1162,26 +1162,20 @@ function LedgerPanel({
   const collapseAll = () => setCollapsedIds(new Set(treeRows.map(rowKeyOf)));
   const expandAll = () => setCollapsedIds(new Set());
 
-  // The header's Collapse all / Expand all pill — same height as the search
-  // box and the date-range chip next to it (both height: 32).
+  // The header's Collapse all / Expand all pill — icon-only, same height as
+  // the search box and the date-range chip next to it (both height: 32).
   const headerBtnSx = {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: 0.2,
-    px: 0.9,
-    // Fixed width so toggling Collapse all ↔ Expand all never resizes the
-    // pill. Below sm the label is hidden, so it shrinks to an icon-only chip.
-    width: { xs: 32, sm: 94 },
+    // Fixed square so flipping between Expand all and Collapse all never
+    // resizes the chip (there is no label any more).
+    width: 32,
     height: 32,
     borderRadius: "7px",
     border: `1px solid ${colors.border}`,
     background: "transparent",
     color: colors.gray.sec,
-    fontSize: "0.6rem",
-    fontWeight: 600,
-    lineHeight: 1.4,
-    whiteSpace: "nowrap",
     cursor: "pointer",
     flexShrink: 0,
     fontFamily: "inherit",
@@ -1507,16 +1501,10 @@ function LedgerPanel({
                 sx={headerBtnSx}
               >
                 {allCollapsed ? (
-                  <ExpandMore sx={{ fontSize: "0.75rem" }} />
+                  <ExpandMore sx={{ fontSize: "0.85rem" }} />
                 ) : (
-                  <ExpandLess sx={{ fontSize: "0.75rem" }} />
+                  <ExpandLess sx={{ fontSize: "0.85rem" }} />
                 )}
-                <Box
-                  component="span"
-                  sx={{ display: { xs: "none", sm: "inline" } }}
-                >
-                  {allCollapsed ? "Expand all" : "Collapse all"}
-                </Box>
               </Box>
             </Box>
 
@@ -1621,16 +1609,17 @@ function LedgerPanel({
                     !collapsedIds.has(rowKeyOf(prev)) &&
                     displayEntriesFor(prev.node, rowKeyOf(prev)).length > 0;
                   return (
+                    <Fragment key={rowKey}>
                     <Box
-                      key={rowKey}
                       sx={
                         isRootRow
                           ? {
-                              // Sticky must sit on THIS wrapper: it is the
-                              // direct child of the 65vh scroll container.
-                              // Sticking the row inside it gave no travel —
-                              // an account with no entries of its own makes
-                              // this wrapper exactly one row tall.
+                              // Only the row sits in this sticky wrapper — its
+                              // entry table is a sibling below. A parent with
+                              // its own JEV entries but no linked accounts used
+                              // to make this wrapper taller than the 65vh
+                              // scrollport, so the row (and its export icon)
+                              // stopped sticking to the top.
                               position: "sticky",
                               top: 0,
                               zIndex: 3,
@@ -2006,6 +1995,7 @@ function LedgerPanel({
                           )
                         )}
                       </Box>
+                    </Box>
 
                       {!isCollapsed &&
                         // An entry block is drawn ONLY when the row has
@@ -2036,7 +2026,7 @@ function LedgerPanel({
                           }}
                         />
                       )}
-                    </Box>
+                    </Fragment>
                   );
                 })}
               </Box>

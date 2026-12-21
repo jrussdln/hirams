@@ -106,11 +106,18 @@ export default function useLogin() {
       const user = response?.user;
 
       if (response?.success && user) {
+        const cStatus = user.cStatus?.toUpperCase().trim();
+        // If account is inactive ("I") or for approval ("F"), redirect to onboarding
+        if (cStatus === "I" || cStatus === "F") {
+          navigate(`/onboarding?reason=${cStatus === "I" ? "inactive" : "approval"}`, { replace: true });
+          return;
+        }
+
         setItem("token", response.token);
         setItem("user", user);
         setItem("userId", user.nUserId);
         setItem("role", user.cUserType?.toUpperCase().trim());
-        setItem("status", user.cStatus?.toUpperCase().trim());
+        setItem("status", cStatus);
 
         setStatus(uiMessages.common.successInput, "success");
         await prefetchMappings();
@@ -118,16 +125,38 @@ export default function useLogin() {
         // dashboard. The old fixed 1s pause only held people on the form.
         navigate("/dashboard", { replace: true });
       } else {
-        setStatus(uiMessages.common.errorMessage, "error");
+        const msg = String(response?.message || "").toLowerCase();
+        if (msg.includes("inactive") || msg.includes("approval") || msg.includes("pending")) {
+          const reason = msg.includes("inactive") ? "inactive" : "approval";
+          navigate(`/onboarding?reason=${reason}`, { replace: true });
+          return;
+        }
+        setStatus(response?.message || uiMessages.common.errorMessage, "error");
       }
     } catch (error) {
+      const errorData = error?.data || {};
+      const errorMsg = String(errorData.message || error?.message || "").toLowerCase();
+
+      // If backend responds with inactive/approval message or 404/403 for inactive user
+      if (
+        errorMsg.includes("inactive") ||
+        errorMsg.includes("approval") ||
+        errorMsg.includes("pending") ||
+        errorMsg.includes("username_error")
+      ) {
+        // If the backend returns username_error or inactive/approval, let's also check if user status is known or fallback to inactive
+        const reason = errorMsg.includes("approval") || errorMsg.includes("pending") ? "approval" : "inactive";
+        navigate(`/onboarding?reason=${reason}`, { replace: true });
+        return;
+      }
+
       if (error?.status === 401 || error?.status === 404) {
         // One wording for both. Naming which of the two fields was wrong
         // would confirm that a username exists.
         setStatus(uiMessages.common.invalidCredentials, "error");
         setFocusRequest({ field: "username" });
       } else {
-        setStatus(uiMessages.common.errorMessage, "error");
+        setStatus(error?.message || uiMessages.common.errorMessage, "error");
       }
     } finally {
       setLoading(false);

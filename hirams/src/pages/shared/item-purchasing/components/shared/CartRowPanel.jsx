@@ -188,12 +188,16 @@ export default function CartRowPanel({
   totalAmount,
   ewtAmount = 0,
   // The PO's freight charge — printed above the EWT line in the total row.
+  // `totalAmount` is the goods subtotal; freight is ADDED to reach the Order
+  // Total (it is never deducted like EWT).
   freightAmount = 0,
 }) {
   const c = React.useMemo(() => useColors(colors), [colors]);
 
   // ── TOTAL ROW VARIANT ──
   if (variant === "total") {
+    const grandTotal =
+      (Number(totalAmount) || 0) + (Number(freightAmount) || 0);
     return (
       <Box
         sx={{
@@ -251,7 +255,7 @@ export default function CartRowPanel({
               textAlign: "right",
             }}
           >
-            {fmtPHP(totalAmount)}
+            {fmtPHP(grandTotal)}
           </Typography>
           <Typography
             sx={{

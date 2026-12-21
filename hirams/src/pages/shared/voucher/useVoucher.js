@@ -30,19 +30,13 @@ const JEV_STAGE_LABELS = {
 // here so search matches the values actually rendered (gross / EWT / freight).
 const computeVoucherAmounts = (v, isAssigneeType) => {
   const supplierLinks = v.voucher_suppliers ?? [];
-  const amount = isAssigneeType
-    ? (v.voucher_assignees ?? []).reduce(
-        (sum, a) =>
-          sum + Number(a.dAmount || 0) * Number(a.nQuantity || 1),
-        0,
-      )
-    : supplierLinks.reduce((sum, link) => {
-        const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
-        return opts.reduce((s, opt) => {
-          const p = opt?.purchase_option;
-          return s + Number(p?.nQuantity || 0) * Number(p?.dUnitPrice || 0);
-        }, sum);
-      }, 0);
+  const goods = supplierLinks.reduce((sum, link) => {
+    const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
+    return opts.reduce((s, opt) => {
+      const p = opt?.purchase_option;
+      return s + Number(p?.nQuantity || 0) * Number(p?.dUnitPrice || 0);
+    }, sum);
+  }, 0);
   const ewt = isAssigneeType
     ? (v.voucher_assignees ?? []).reduce(
         (sum, a) => sum + (Number(a.dEWT) || 0),
@@ -56,6 +50,16 @@ const computeVoucherAmounts = (v, isAssigneeType) => {
     (sum, link) => sum + Number(link.purchase_order?.dFreight || 0),
     0,
   );
+  // Freight is ADDED to the goods, never lessened like EWT. The Amount
+  // column therefore shows the same freight-inclusive grand total as the
+  // voucher detail and the JEV.
+  const amount = isAssigneeType
+    ? (v.voucher_assignees ?? []).reduce(
+        (sum, a) =>
+          sum + Number(a.dAmount || 0) * Number(a.nQuantity || 1),
+        0,
+      )
+    : goods + freight;
   return { amount, ewt, freight };
 };
 
@@ -518,21 +522,17 @@ export default function useVoucher() {
             );
         // The voucher's TOTAL amount (the gross) — the same figure the update
         // page shows as the particulars grand total. NOT the net of EWT.
-        // Supplier vouchers: Σ QTY × dUnitPrice over the linked POs' lines;
-        // assignee vouchers: Σ particular amount × qty.
-        const amount = isAssigneeType
-          ? (v.voucher_assignees ?? []).reduce(
-              (sum, a) =>
-                sum + Number(a.dAmount || 0) * Number(a.nQuantity || 1),
-              0,
-            )
-          : supplierLinks.reduce((sum, link) => {
-              const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
-              return opts.reduce((s, opt) => {
-                const p = opt?.purchase_option;
-                return s + Number(p?.nQuantity || 0) * Number(p?.dUnitPrice || 0);
-              }, sum);
-            }, 0);
+        // Supplier vouchers: Σ QTY × dUnitPrice over the linked POs' lines,
+        // PLUS the POs' freight — freight is a charge on top of the goods,
+        // never a deduction like EWT. Assignee vouchers: Σ particular
+        // amount × qty (no POs, so no freight).
+        const goods = supplierLinks.reduce((sum, link) => {
+          const opts = link.purchase_order?.purchase_order_options ?? link.purchase_order?.purchaseOrderOptions ?? [];
+          return opts.reduce((s, opt) => {
+            const p = opt?.purchase_option;
+            return s + Number(p?.nQuantity || 0) * Number(p?.dUnitPrice || 0);
+          }, sum);
+        }, 0);
         // The EWT on the same lines — supplier vouchers derive it per line
         // (see utils/helpers/calculateEWT.js), assignee vouchers sum their
         // particulars' own dEWT.
@@ -551,6 +551,13 @@ export default function useVoucher() {
           (sum, link) => sum + Number(link.purchase_order?.dFreight || 0),
           0,
         );
+        const amount = isAssigneeType
+          ? (v.voucher_assignees ?? []).reduce(
+              (sum, a) =>
+                sum + Number(a.dAmount || 0) * Number(a.nQuantity || 1),
+              0,
+            )
+          : goods + freight;
 
         // ✅ REPLACED: Use cStatus instead of bIsPaid
         let isPaid;

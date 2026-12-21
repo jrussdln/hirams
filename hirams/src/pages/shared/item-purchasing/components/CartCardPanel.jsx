@@ -207,7 +207,9 @@ export default function CartCardPanel({
       if (status === String(key)) return { type: "single", ...stamp };
     return null;
   })();
-  const total = options.reduce(
+  // The goods subtotal, then the PO's own freight charge. Freight is a
+  // charge ON TOP of the goods — added to the total, never lessened like EWT.
+  const subtotal = options.reduce(
     (s, o) =>
       s +
       (o.purchase_option?.nQuantity || 0) *
@@ -217,6 +219,7 @@ export default function CartCardPanel({
   const poEwtTotal = totalEWT(options);
   // The PO's own freight charge — printed above the EWT on the card.
   const poFreight = Number(po?.dFreight) || 0;
+  const total = subtotal + poFreight;
   // Everything this card still has to take in — the sum of the "To Receive"
   // of every line on it (same rule the item rows use).
   const toReceiveTotal = options.reduce(

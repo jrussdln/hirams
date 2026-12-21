@@ -71,6 +71,7 @@ const PreviewSI = lazyPage("/preview-si");
 const Help = lazyPage("/help");
 // Public privacy/terms document — the login banner opens it in a new tab.
 const DataPrivacy = lazyPage("/data-privacy");
+const Onboarding = lazyPage("/onboarding");
 export default function AppRoute() {
   const { userTypes, loading: mappingLoading } = useKeysLabels();
 
@@ -209,6 +210,7 @@ export default function AppRoute() {
               { path: "/index", element: <IndexPage /> },
               { path: "/reset-password", element: <ResetPassword /> },
               { path: "/data-privacy", element: <DataPrivacy /> },
+              { path: "/onboarding", element: <Onboarding /> },
 
               // ── All roles ────────────────────────────────────────────────────
               {

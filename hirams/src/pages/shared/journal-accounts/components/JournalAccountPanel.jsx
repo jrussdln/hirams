@@ -1087,28 +1087,28 @@ export default function JournalAccountPanel({
                         component="button"
                         type="button"
                         onClick={anyExpanded ? collapseAll : expandAll}
+                        aria-label={anyExpanded ? "Collapse all" : "Expand all"}
+                        title={anyExpanded ? "Collapse all" : "Expand all"}
                         sx={{
                           display: "flex",
                           alignItems: "center",
-                          gap: 0.4,
-                          px: 1,
-                          py: 0.3,
+                          justifyContent: "center",
+                          width: 28,
+                          height: 28,
+                          p: 0,
                           borderRadius: "6px",
                           border: `1px solid ${colors.slate.border}`,
                           background: "transparent",
                           color: colors.gray.sec,
-                          fontSize: "0.62rem",
-                          fontWeight: 600,
                           cursor: "pointer",
                           "&:hover": { background: colors.slate.hover },
                         }}
                       >
                         {anyExpanded ? (
-                          <UnfoldLess sx={{ fontSize: "0.85rem" }} />
+                          <UnfoldLess sx={{ fontSize: "0.95rem" }} />
                         ) : (
-                          <UnfoldMore sx={{ fontSize: "0.85rem" }} />
+                          <UnfoldMore sx={{ fontSize: "0.95rem" }} />
                         )}
-                        {anyExpanded ? "Collapse" : "Expand"}
                       </Box>
                     )}
                   </Box>

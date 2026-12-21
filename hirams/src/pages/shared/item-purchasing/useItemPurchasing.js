@@ -463,7 +463,9 @@ export default function useItemPurchasing() {
       const q = search.trim().toLowerCase();
       result = result.filter((po) => {
         const opts = po.purchase_order_options || [];
-        const total = opts.reduce(
+        // Freight is a charge ON TOP of the goods — add it to the searchable
+        // total instead of treating it like the EWT deduction.
+        const subtotal = opts.reduce(
           (s, o) =>
             s +
             (Number(o.purchase_option?.nQuantity) || 0) *
@@ -471,6 +473,7 @@ export default function useItemPurchasing() {
           0,
         );
         const freight = Number(po.dFreight) || 0;
+        const total = subtotal + freight;
         const ewtTotal = totalEWT(opts);
 
         // Card header — code, AO / supplier / company, status, dates, amounts

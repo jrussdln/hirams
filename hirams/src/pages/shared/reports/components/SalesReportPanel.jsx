@@ -356,14 +356,14 @@ export default function SalesReportPanel({
             gap: 0,
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: .50 }}>
             <ReceiptLongIcon sx={{ color: colors.blueText, fontSize: 26 }} />
             <Box>
-              <Typography sx={{ fontSize: "0.95rem", fontWeight: 600, color: colors.text, lineHeight: 1.1, textTransform: "uppercase" }}>
-                {REPORT_TITLE}
+              <Typography sx={{ fontSize: "0.85rem", fontWeight: 500, color: colors.text, lineHeight: 1.1, textTransform: "uppercase" }}>
+                {REPORT_SUBTITLE}
               </Typography>
-              <Typography sx={{ fontSize: "0.72rem", color: colors.textSecondary, lineHeight: 1, mt: -0.2 }}>
-                Highest grossing: <strong>{topClient || "—"}</strong>
+              <Typography sx={{ fontSize: "0.62rem", color: colors.textSecondary, lineHeight: 1, mt: -0.1 }}>
+              <strong>{topClient || "—"}</strong>
               </Typography>
             </Box>
           </Box>
